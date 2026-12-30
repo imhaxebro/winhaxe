@@ -86,6 +86,7 @@ const FLAGS: &[(usize, &str, bool)] = &[
     (110, "topbar-no-tray-line.txt", false), // 1: no hairline between the app buttons and the tray side
     (111, "topbar-record-autocopy.txt", false),
     (112, winrust_common::startmenu::IGNORE_DOUBLE_WIN_FILE, false),
+    (113, "topbar-no-widget-temp.txt", true),
 ];
 fn appdata_dir() -> Option<PathBuf> {
     std::env::var_os("APPDATA").map(PathBuf::from)

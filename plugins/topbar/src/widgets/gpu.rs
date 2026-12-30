@@ -27,7 +27,7 @@ fn cached_sample(last: &'static Mutex<Option<u32>>, busy: &'static AtomicBool, s
 }
 
 /// Read all formatted double instances from a wildcard PDH counter.
-unsafe fn pdh_array(counter: usize) -> Vec<(String, f64)> {
+pub(super) unsafe fn pdh_array(counter: usize) -> Vec<(String, f64)> {
     use windows_sys::Win32::System::Performance::*;
     let (mut size, mut count) = (0u32, 0u32);
     if unsafe { PdhGetFormattedCounterArrayW(counter as _, PDH_FMT_DOUBLE, &mut size, &mut count, null_mut()) } != PDH_MORE_DATA || size == 0 {

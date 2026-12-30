@@ -63,7 +63,7 @@ Every network client, remote downloader, and auto-update task has been stripped 
 
 | Component | Binary | Description |
 | :--- | :--- | :--- |
-| **Taskbar** | `topbar.exe` / `reshell.exe` | Lightweight Windows 11-style bottom bar, Start menu, tray & virtual desktop hotkeys. |
+| **Taskbar** | `topbar.exe` / `reshell.exe` | Lightweight Windows 11-style bottom bar, Start menu, tray, virtual desktop hotkeys & **2-line stacked CPU/GPU temperature pills**. |
 | **Explorer Replacement** | `rust-explorer.exe` / `rs-shell.exe` | Native Rust file manager and desktop shell with `Progman`/`WorkerW` support for live wallpapers. |
 | **File Search** | `rs.exe` / `rs-launcher.exe` | Instant NTFS file search (`Alt+Space`). Optional Windows Search replacement. |
 | **Task Manager** | `Task manager.exe` | Fast native monitor for processes, CPU, RAM, disks, network & GPU. |
@@ -75,6 +75,19 @@ Every network client, remote downloader, and auto-update task has been stripped 
 | **Debloat / Purge** | `debloat.exe` / `purge.exe` | Optional reversible Windows cleanup (`debloat`) and permanent inbox-app removal (`purge`). |
 
 > **Compatibility:** Live wallpaper tools that attach to `Progman` → `0x052C` → child `WorkerW` (such as Wallpaper Engine or Piko/HAXEWallpaper) work alongside WinHAXE Explorer. Keep WinHAXE's own built-in video wallpaper disabled if you use another wallpaper engine.
+
+### Live CPU & GPU Temperature Pills (`v0.9.2`)
+
+Taskbar performance widgets now render as clean **2-line stacked pills** — usage on top, live temperature (`°C`) underneath:
+
+```text
+CPU 6%     GPU 8%
+ 51°C       48°C
+```
+
+- **100% Offline Sensors:** No drivers or network calls — reads **CPU °C** from HWiNFO64 Shared Memory (`Global\HWiNFO_SENS_SM2`), HWiNFO64 Gadget registry (`HKCU\Software\HWiNFO64\VSB`), or PDH ACPI Thermal Zone; reads **GPU °C** from AMD ADL2 (`atiadlxx.dll`), NVIDIA NVML (`nvml.dll`), or HWiNFO64 Shared Memory.
+- **Zero UI Stalls:** Sampled asynchronously every 2 seconds on a background worker thread.
+- **Toggleable:** Enabled by default; switch on/off via **Bar settings → Widgets → CPU and GPU temperatures** or **WinHAXE Settings → Taskbar → Buttons & widgets**.
 
 ### Download & Install
 
@@ -141,7 +154,7 @@ Derleme öncesinde tüm dış ağ bağlantıları, indiriciler ve otomatik günc
 
 | Bileşen | Dosya | Açıklama |
 | :--- | :--- | :--- |
-| **Görev Çubuğu** | `topbar.exe` / `reshell.exe` | Hafif Windows 11 tarzı alt çubuk, Başlat menüsü, sistem tepsisi ve sanal masaüstü kısayolları. |
+| **Görev Çubuğu** | `topbar.exe` / `reshell.exe` | Hafif Windows 11 tarzı alt çubuk, Başlat menüsü, sistem tepsisi, sanal masaüstü kısayolları ve **2 satırlı CPU/GPU sıcaklık göstergeleri**. |
 | **Explorer Değişimi** | `rust-explorer.exe` / `rs-shell.exe` | Yerel Rust dosya yöneticisi ve masaüstü kabuğu (canlı duvar kağıdı araçlarıyla `Progman`/`WorkerW` uyumlu). |
 | **Dosya Arama** | `rs.exe` / `rs-launcher.exe` | Anında NTFS dosya araması (`Alt+Space`). İsteğe bağlı Windows Arama değişimi. |
 | **Görev Yöneticisi** | `Task manager.exe` | İşlemler, CPU, RAM, disk, ağ ve GPU için hızlı yerel izleyici. |
@@ -153,6 +166,19 @@ Derleme öncesinde tüm dış ağ bağlantıları, indiriciler ve otomatik günc
 | **Debloat / Purge** | `debloat.exe` / `purge.exe` | İsteğe bağlı geri alınabilir temizlik (`debloat`) ve kalıcı gömülü uygulama kaldırma (`purge`). |
 
 > **Canlı Duvar Kağıdı Uyumu:** `Progman` → `0x052C` → çocuk `WorkerW` kullanan canlı duvar kağıdı motorları (Wallpaper Engine veya Piko/HAXEWallpaper) WinHAXE Explorer ile uyumlu çalışır. Başka bir duvar kağıdı motoru kullanıyorsanız WinHAXE'nin dahili video duvar kağıdını kapalı bırakın.
+
+### 2 Satırlı CPU & GPU Sıcaklık Göstergeleri (`v0.9.2`)
+
+Görev çubuğundaki performans kartları artık **üstte kullanım, altta sıcaklık (`°C`)** olacak şekilde 2 satırlı gösterilir:
+
+```text
+CPU 6%     GPU 8%
+ 51°C       48°C
+```
+
+- **%100 Offline Sensörler:** Sürücü veya ağ bağlantısı gerekmez — **CPU °C** için HWiNFO64 Paylaşılan Bellek (`Global\HWiNFO_SENS_SM2`), HWiNFO64 Gadget kayıt defteri (`HKCU\Software\HWiNFO64\VSB`) veya PDH ACPI Thermal Zone; **GPU °C** için AMD ADL2 (`atiadlxx.dll`), NVIDIA NVML (`nvml.dll`) veya HWiNFO64 Paylaşılan Bellek okunur.
+- **Sıfır Takılma:** Arka plan iş parçacığında 2 saniyede bir önbellekli olarak yenilenir.
+- **Aç/Kapat Seçeneği:** Varsayılan olarak açıktır; **Çubuk ayarları → Araçlar → CPU ve GPU sıcaklıkları** veya **WinHAXE Ayarlar → Görev çubuğu → Düğmeler ve pencere öğeleri** bölümünden yönetilebilir.
 
 ### İndirme ve Kurulum
 

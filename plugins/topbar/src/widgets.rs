@@ -13,7 +13,9 @@ mod draw;
 mod gpu;
 mod net;
 mod parts;
+mod temp;
 use gpu::{gpu_load, vram_load};
+use temp::{cpu_temp, gpu_temp};
 pub(crate) use net::island_stats;
 
 /// Whether the mods have widget lines to show (the Dynamic Island's row only draws while they do).
@@ -83,7 +85,19 @@ pub(crate) fn meter_width() -> i32 {
 }
 
 pub(crate) fn cpu_tip() -> String {
-    format!("CPU {}%", LOAD.lock().unwrap()[HISTORY - 1])
+    let pct = LOAD.lock().unwrap()[HISTORY - 1];
+    if crate::opt(Opt::NoTempWidget) == 0 && let Some(t) = cpu_temp() {
+        format!("CPU {pct}% · {t}°C")
+    } else {
+        format!("CPU {pct}%")
+    }
+}
+
+fn format_temp_pill(prefix: &str, pct: u32, temp: Option<i32>) -> String {
+    match temp {
+        Some(t) => format!("{prefix} {pct}%\n{t}°C"),
+        None => format!("{prefix} {pct}%"),
+    }
 }
 
 // Six one-second samples, newest at the right. A faint full-height track shows the scale.
@@ -124,6 +138,7 @@ fn mem_load() -> u32 {
 fn own() -> (Vec<String>, bool) {
     let mut changed = false;
     let mut v = Vec::new();
+    let show_temp = crate::opt(Opt::NoTempWidget) == 0;
     let mut cpu: Option<String> = None;
     if crate::opt(Opt::CpuWidget) != 0 {
         let now = cpu_times();
@@ -132,23 +147,27 @@ fn own() -> (Vec<String>, bool) {
         if crate::opt(Opt::CpuWidget) == 2 {
             changed = record(&mut LOAD.lock().unwrap(), pct);
         } else {
-            cpu = Some(format!("CPU {pct}%"));
+            let ct = if show_temp { cpu_temp() } else { None };
+            cpu = Some(format_temp_pill("CPU", pct as u32, ct));
         }
     }
     let mut ram: Option<String> = None;
     if crate::opt(Opt::MemWidget) != 0 {
         ram = Some(format!("RAM {}%", mem_load()));
     }
-    // compact (the default off): CPU and RAM share one pill, CPU over RAM, instead of two pills of the row
+    // compact (the default off): CPU and RAM share one pill only when CPU is a single line
     match (cpu, ram) {
-        (Some(c), Some(r)) if crate::opt(Opt::CompactStats) != 0 => v.push(format!("{c}\n{r}")),
+        (Some(c), Some(r)) if crate::opt(Opt::CompactStats) != 0 && !c.contains('\n') => {
+            v.push(format!("{c}\n{r}"));
+        }
         (c, r) => {
             v.extend(c);
             v.extend(r);
         }
     }
     if crate::opt(Opt::GpuWidget) != 0 {
-        v.push(format!("GPU {}%", gpu_load()));
+        let gt = if show_temp { gpu_temp() } else { None };
+        v.push(format_temp_pill("GPU", gpu_load(), gt));
     }
     if crate::opt(Opt::VramWidget) != 0 {
         v.push(format!("VRAM {}%", vram_load()));
@@ -350,5 +369,12 @@ mod tests {
     fn the_compact_pill_is_measured_at_both_lines_widest() {
         assert_eq!(super::sample("CPU 9%\nRAM 7%"), "CPU 100%\nRAM 100%");
         assert!(super::sample("CPU 9%\nRAM 7%").lines().all(|l| super::sample(l) == l)); // each line already stands at its widest
+    }
+
+    #[test]
+    fn temp_pill_stacks_only_when_sensor_available() {
+        assert_eq!(super::format_temp_pill("CPU", 6, Some(51)), "CPU 6%\n51°C");
+        assert_eq!(super::format_temp_pill("GPU", 8, Some(48)), "GPU 8%\n48°C");
+        assert_eq!(super::format_temp_pill("CPU", 6, None), "CPU 6%");
     }
 }

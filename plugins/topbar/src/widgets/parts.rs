@@ -8,7 +8,13 @@ pub(super) fn sample(s: &str) -> &str {
     // only a bare reading: a mod's "CPU 4% · RAM 38%" was measured as "CPU 100%" and cut
     let reading = |name: &str| s.strip_prefix(name).and_then(|v| v.strip_suffix('%')).is_some_and(|v| v.parse::<u8>().is_ok());
     if s.contains('\n') {
-        "CPU 100%\nRAM 100%" // the compact pill: each of its lines is measured at its own widest
+        if s.starts_with("CPU ") && s.ends_with("°C") {
+            "CPU 100%\n100°C"
+        } else if s.starts_with("GPU ") && s.ends_with("°C") {
+            "GPU 100%\n100°C"
+        } else {
+            "CPU 100%\nRAM 100%" // the compact pill: each of its lines is measured at its own widest
+        }
     } else if reading("CPU ") {
         "CPU 100%"
     } else if reading("RAM ") {
@@ -100,5 +106,11 @@ mod tests {
         assert_eq!(sample("↓34K ↑12K"), "↓999M ↑999M");
         assert_eq!(sample("↓1.4MB/s ↑0.2MB/s"), "↓999MB/s ↑999MB/s");
         assert_eq!(sample("↓12Mb/s ↑1.6Mb/s"), "↓9999Mb/s ↑9999Mb/s");
+    }
+
+    #[test]
+    fn temp_pills_measure_widest_two_lines() {
+        assert_eq!(sample("CPU 6%\n51°C"), "CPU 100%\n100°C");
+        assert_eq!(sample("GPU 8%\n48°C"), "GPU 100%\n100°C");
     }
 }
