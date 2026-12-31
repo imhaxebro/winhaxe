@@ -27,8 +27,8 @@
 127 ICON "../../assets/icons/topbar/c7.ico"
 
 1 VERSIONINFO
-FILEVERSION 0,9,2,0
-PRODUCTVERSION 0,9,2,0
+FILEVERSION 0,9,3,0
+PRODUCTVERSION 0,9,3,0
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
@@ -36,10 +36,10 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "HAXE"
             VALUE "FileDescription", "WinHAXE Taskbar"
-            VALUE "FileVersion", "0.9.2.0"
+            VALUE "FileVersion", "0.9.3.0"
             VALUE "OriginalFilename", "topbar.exe"
             VALUE "ProductName", "WinHAXE"
-            VALUE "ProductVersion", "0.9.2.0"
+            VALUE "ProductVersion", "0.9.3.0"
         END
     END
     BLOCK "VarFileInfo"

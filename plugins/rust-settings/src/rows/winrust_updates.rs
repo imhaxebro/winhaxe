@@ -196,6 +196,7 @@ pub(crate) fn winrust_update_rows() -> Vec<Row> {
         let mut r = vec![
             head("WinHAXE"),
             installed_row,
+            super::winrust_channel_io::releases_row(),
             Row::Info(t!("Состояние", "Status", ar: "الحالة", ja: "状態", pt: "Status", zh: "状态", es: "Estado", de: "Status", fr: "État", tr: "Durum", tw: "狀態", ko: "상태", uk: "Стан", pl: "Stan").into(), status),
         ];
         if let Some(label) = &st.prog_label {

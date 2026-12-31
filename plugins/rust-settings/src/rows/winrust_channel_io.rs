@@ -5,6 +5,51 @@ use winrust_common::dialog::{BTN_CANCEL, DialogSpec, DialogTheme, ask_with_theme
 use std::sync::{Mutex, atomic::{AtomicBool, Ordering}, mpsc};
 
 pub(super) const GIT_DOWNLOAD_URL: &str = "https://git-scm.com/download/win";
+pub(super) const WINHAXE_RELEASES_URL: &str = "https://github.com/imhaxebro/winhaxe/releases/latest";
+
+/// Offline-safe manual update check link: opens the GitHub Releases page in the default browser via ShellExecuteW (no HTTP DLLs).
+pub(super) fn releases_row() -> Row {
+    Row::Hint(
+        Box::new(Row::Item(
+            t!(
+                "Проверить новые выпуски (GitHub)",
+                "Check for new releases (GitHub)",
+                ar: "التحقق من الإصدارات الجديدة (GitHub)",
+                ja: "最新リリースを確認 (GitHub)",
+                pt: "Verificar novas versões (GitHub)",
+                zh: "检查新版本 (GitHub)",
+                cs: "Zkontrolovat nová vydání (GitHub)",
+                es: "Comprobar nuevas versiones (GitHub)",
+                de: "Nach neuen Releases suchen (GitHub)",
+                fr: "Vérifier les nouvelles versions (GitHub)",
+                tr: "Yeni sürümleri kontrol et (GitHub)",
+                tw: "檢查新版本 (GitHub)",
+                ko: "새 릴리스 확인 (GitHub)",
+                uk: "Перевірити нові випуски (GitHub)",
+                pl: "Sprawdź nowe wydania (GitHub)"
+            ).into(),
+            "github.com/imhaxebro/winhaxe".into(),
+            Cmd::WinRustDevOpenUrl(WINHAXE_RELEASES_URL.into()),
+        )),
+        t!(
+            "WinHAXE работает 100% офлайн; откроет страницу релизов в браузере, чтобы скачать и обновить вручную",
+            "WinHAXE is 100% offline; opens the Releases page in your browser to download and update manually",
+            ar: "يعمل WinHAXE دون اتصال بالإنترنت 100%؛ يفتح صفحة الإصدارات في المتصفح للتنزيل والتحديث يدويًا",
+            ja: "WinHAXE は 100% オフラインです。ブラウザーでリリースページを開き、手動でダウンロードして更新できます",
+            pt: "O WinHAXE é 100% offline; abre a página de lançamentos no navegador para baixar e atualizar manualmente",
+            zh: "WinHAXE 为 100% 离线版本；将在浏览器中打开 Releases 页面以手动下载并更新",
+            cs: "WinHAXE je 100% offline; otevře stránku vydání v prohlížeči pro ruční stažení a aktualizaci",
+            es: "WinHAXE es 100% sin conexión; abre la página de lanzamientos en el navegador para descargar y actualizar manualmente",
+            de: "WinHAXE ist 100 % offline; öffnet die Releases-Seite im Browser zum manuellen Herunterladen und Aktualisieren",
+            fr: "WinHAXE est 100 % hors ligne ; ouvre la page Releases dans le navigateur pour télécharger et mettre à jour manuellement",
+            tr: "WinHAXE %100 çevrimdışıdır; yeni sürümü tarayıcıdan indirip üzerine kurmak için GitHub Releases sayfasını açar",
+            tw: "WinHAXE 為 100% 離線版本；將在瀏覽器中開啟 Releases 頁面以手動下載並更新",
+            ko: "WinHAXE는 100% 오프라인입니다. 수동으로 다운로드하고 업데이트할 수 있도록 브라우저에서 Releases 페이지를 엽니다",
+            uk: "WinHAXE працює 100% офлайн; відкриє сторінку релізів у браузері для ручного завантаження й оновлення",
+            pl: "WinHAXE działa w 100% offline; otwiera stronę wydań w przeglądarce, aby pobrać i zaktualizować ręcznie"
+        ).into(),
+    )
+}
 
 static CHANNEL_OP_BUSY: AtomicBool = AtomicBool::new(false);
 
@@ -140,7 +185,8 @@ pub(super) fn dev_action_rows(st: &super::winrust_channel::DevUiState, pending: 
 }
 
 pub(super) fn is_allowed_external_url(url: &str) -> bool {
-    url == GIT_DOWNLOAD_URL
+    url == WINHAXE_RELEASES_URL
+        || url == GIT_DOWNLOAD_URL
         || url.strip_prefix("https://github.com/HuhDept/WinRust/commit/").is_some_and(is_valid_commit_sha)
 }
 
@@ -206,6 +252,7 @@ mod tests {
 
     #[test]
     fn external_url_allowlist_permits_only_commit_and_git_download() {
+        assert!(is_allowed_external_url(super::WINHAXE_RELEASES_URL));
         assert!(is_allowed_external_url(super::GIT_DOWNLOAD_URL));
         assert!(is_allowed_external_url("https://github.com/HuhDept/WinRust/commit/d1ccf226a3407f1a6f8c5e27cb175f7d9c777b5a"));
         assert!(!is_allowed_external_url("https://github.com/HuhDept/WinRust/commit/bad"));

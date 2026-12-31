@@ -146,7 +146,8 @@ pub(crate) fn pages_for(build: impl Fn(usize) -> bool) -> Vec<Page> {
                     Row::Info(t!("Сборка", "Build", ar: "البنية", ja: "ビルド", pt: "Compilação", zh: "内部版本", es: "Compilación", fr: "Numéro de build", tr: "Derleme", tw: "組建", uk: "Збірка", de: "Build", pl: "Kompilacja").into(), reg("CurrentBuild")),
                     head("WinHAXE"),
                     Row::Info(t!("Версия", "Version", ar: "الإصدار", ja: "バージョン", pt: "Versão", zh: "版本", cs: "Verze", es: "Versión", de: "Version", fr: "Version", tr: "Sürüm", tw: "版本", ko: "버전", uk: "Версія", pl: "Wersja").into(), winrust_version()),
-                    // About keeps installed version visible; update controls live on the WinRust Updates page.
+                    super::winrust_channel_io::releases_row(),
+                    // About keeps installed version and manual Releases link visible; update controls live on the WinRust Updates page.
                 ]);
                 rows
             }),

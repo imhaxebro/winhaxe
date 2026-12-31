@@ -76,6 +76,11 @@ Every network client, remote downloader, and auto-update task has been stripped 
 
 > **Compatibility:** Live wallpaper tools that attach to `Progman` → `0x052C` → child `WorkerW` (such as Wallpaper Engine or Piko/HAXEWallpaper) work alongside WinHAXE Explorer. Keep WinHAXE's own built-in video wallpaper disabled if you use another wallpaper engine.
 
+### What's New in `v0.9.3`
+
+- **Side-by-Side Live Taskbar Window Previews Fixed:** Hovering or left-clicking a grouped taskbar icon with multiple windows now reliably shows side-by-side live DWM thumbnail preview cards instead of falling back to the vertical app menu.
+- **Offline-Safe Manual Release Check in Settings:** Added a **Check for new releases (GitHub)** entry in **WinHAXE Updates** and **About** that opens the official GitHub Releases page in your default browser via `ShellExecuteW` — preserving the strict **100% offline / 0 HTTP DLL** guarantee.
+
 ### Live CPU & GPU Temperature Pills (`v0.9.2`)
 
 Taskbar performance widgets now render as clean **2-line stacked pills** — usage on top, live temperature (`°C`) underneath:
@@ -166,6 +171,11 @@ Derleme öncesinde tüm dış ağ bağlantıları, indiriciler ve otomatik günc
 | **Debloat / Purge** | `debloat.exe` / `purge.exe` | İsteğe bağlı geri alınabilir temizlik (`debloat`) ve kalıcı gömülü uygulama kaldırma (`purge`). |
 
 > **Canlı Duvar Kağıdı Uyumu:** `Progman` → `0x052C` → çocuk `WorkerW` kullanan canlı duvar kağıdı motorları (Wallpaper Engine veya Piko/HAXEWallpaper) WinHAXE Explorer ile uyumlu çalışır. Başka bir duvar kağıdı motoru kullanıyorsanız WinHAXE'nin dahili video duvar kağıdını kapalı bırakın.
+
+### `v0.9.3` Yenilikleri
+
+- **Yan Yana Canlı Görev Çubuğu Pencere Önizlemeleri Düzeltildi:** Birden fazla açık penceresi olan birleştirilmiş görev çubuğu simgelerinin üzerine gelindiğinde veya sol tıklandığında artık dikey menü yerine Windows tarzı yan yana canlı DWM önizleme kartları açılır.
+- **Ayarlar'da %100 Offline Sürüm Kontrol Bağlantısı:** **WinHAXE Güncellemeleri** ve **Hakkında** sayfalarına `ShellExecuteW` ile varsayılan tarayıcıda GitHub Releases sayfasını açan **Yeni sürümleri kontrol et (GitHub)** düğmesi eklendi — **0 HTTP DLL / %100 offline** garantisi korunur.
 
 ### 2 Satırlı CPU & GPU Sıcaklık Göstergeleri (`v0.9.2`)
 
