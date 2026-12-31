@@ -46,9 +46,15 @@ pub(crate) unsafe fn show_preview_pinned(btn: i32, cx: i32) -> bool {
     show_preview_inner(btn, cx, true, wins, per)
 }
 
+/// Pairs each window with its owning taskbar button, falling back to `btn` in combined mode where `per` is empty.
+pub(super) fn pair_windows_with_buttons(btn: i32, wins: Vec<HWND>, per: Vec<i32>) -> Vec<(HWND, i32)> {
+    let mut per_iter = per.into_iter();
+    wins.into_iter().map(|w| (w, per_iter.next().unwrap_or(btn))).collect()
+}
+
 unsafe fn show_preview_inner(btn: i32, cx: i32, pinned: bool, wins: Vec<HWND>, per: Vec<i32>) -> bool {
     // every card must stay mapped to its own button while dead windows drop and the seen order re-sorts them
-    let mut pairs: Vec<(HWND, i32)> = wins.into_iter().zip(per).collect();
+    let mut pairs: Vec<(HWND, i32)> = pair_windows_with_buttons(btn, wins, per);
     pairs.retain(|(w, _)| IsWindow(*w) != 0);
     crate::buttons::in_seen_order_pairs(&mut pairs);
     let (wins, per): (Vec<HWND>, Vec<i32>) = pairs.into_iter().unzip();

@@ -9,6 +9,24 @@ use super::preview_state::{
 
 
 #[test]
+fn pair_windows_with_buttons_keeps_windows_in_combined_mode() {
+    use super::preview_wnd::pair_windows_with_buttons;
+    let w1 = 0x101usize as HWND;
+    let w2 = 0x202usize as HWND;
+    let w3 = 0x303usize as HWND;
+    // Combined mode passes an empty `per` list: all windows must remain paired with the owning button.
+    assert_eq!(
+        pair_windows_with_buttons(5, vec![w1, w2, w3], Vec::new()),
+        vec![(w1, 5), (w2, 5), (w3, 5)]
+    );
+    // Split (never-combine) mode preserves each window's own button id.
+    assert_eq!(
+        pair_windows_with_buttons(5, vec![w1, w2], vec![5, 6]),
+        vec![(w1, 5), (w2, 6)]
+    );
+}
+
+#[test]
 fn media_matching_only_reads_the_window_app_id_when_needed() {
     use super::preview_state::matches_media_window;
     assert!(matches_media_window("Player", r"C:\Apps\player.exe", || panic!("unexpected property read")));
