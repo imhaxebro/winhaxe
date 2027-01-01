@@ -76,6 +76,11 @@ Every network client, remote downloader, and auto-update task has been stripped 
 
 > **Compatibility:** Live wallpaper tools that attach to `Progman` → `0x052C` → child `WorkerW` (such as Wallpaper Engine or Piko/HAXEWallpaper) work alongside WinHAXE Explorer. Keep WinHAXE's own built-in video wallpaper disabled if you use another wallpaper engine.
 
+### What's New in `v0.9.5`
+
+- **Independent Network & Sound Icon Sizing (`16–28 px`):** Fixed the `11/16` height squash on system status glyphs (Network, Sound, Battery) and added a dedicated **Network & sound icons** size setting (`Auto 20 px`, `16–28 px`) in both Bar Settings and WinHAXE Settings — scaling system status icons cleanly without enlarging open app icons.
+- **MSI Afterburner Shared Memory CPU/GPU Temperature Fallback:** Added `MAHMSharedMemory` (MSI Afterburner) as an automatic offline fallback alongside HWiNFO64 Shared Memory, HWiNFO64 Gadget registry (expanded AMD Ryzen sensor matching), AMD ADL2, and NVIDIA NVML.
+
 ### What's New in `v0.9.4`
 
 - **Recycle Bin Icon Views, Live Thumbnails & `Ctrl + MouseWheel` Zoom:** WinHAXE's Recycle Bin (`rust-explorer --bin`) now supports **Details**, **Medium icons**, **Large icons**, and **Extra large icons** via the header **View** button, right-click menu, `Ctrl+Shift+1/2/3/6`, or `Ctrl + MouseWheel` zoom.
@@ -176,6 +181,11 @@ Derleme öncesinde tüm dış ağ bağlantıları, indiriciler ve otomatik günc
 | **Debloat / Purge** | `debloat.exe` / `purge.exe` | İsteğe bağlı geri alınabilir temizlik (`debloat`) ve kalıcı gömülü uygulama kaldırma (`purge`). |
 
 > **Canlı Duvar Kağıdı Uyumu:** `Progman` → `0x052C` → çocuk `WorkerW` kullanan canlı duvar kağıdı motorları (Wallpaper Engine veya Piko/HAXEWallpaper) WinHAXE Explorer ile uyumlu çalışır. Başka bir duvar kağıdı motoru kullanıyorsanız WinHAXE'nin dahili video duvar kağıdını kapalı bırakın.
+
+### `v0.9.5` Yenilikleri
+
+- **Bağımsız Ağ ve Ses Simgeleri Boyutu (`16–28 px`):** Sistem durumu simgelerindeki (Ağ, Ses, Pil) `11/16` yükseklik sıkışması düzeltildi ve hem Çubuk Ayarları hem WinHAXE Ayarlar'a açık uygulama simgelerini büyütmeden çalışan bağımsız **Ağ ve ses simgeleri** boyutu (`Otomatik 20 px`, `16–28 px`) eklendi.
+- **MSI Afterburner Paylaşılan Bellek CPU/GPU Sıcaklık Desteği:** HWiNFO64 Paylaşılan Bellek, HWiNFO64 Gadget kayıt defteri (genişletilmiş AMD Ryzen sensör eşleştirmesi), AMD ADL2 ve NVIDIA NVML yanına `MAHMSharedMemory` (MSI Afterburner) otomatik %100 offline yedek okuyucusu eklendi.
 
 ### `v0.9.4` Yenilikleri
 

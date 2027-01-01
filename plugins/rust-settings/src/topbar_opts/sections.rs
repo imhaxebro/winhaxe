@@ -26,6 +26,7 @@ fn power_orders() -> Vec<String> {
 
 const APP_ICON_PX: [u32; 6] = [0, 16, 20, 24, 28, 32];
 const TRAY_ICON_PX: [u32; 4] = [0, 18, 20, 22];
+const STATUS_ICON_PX: [u32; 8] = [0, 16, 18, 20, 22, 24, 26, 28];
 const HIDE_DELAYS: [u32; 5] = [1, 500, 1000, 2000, 5000];
 const TEXT_PCTS: [u32; 4] = [85, 100, 110, 125];
 const ISLAND_SIZES: [u32; 5] = [1, 0, 2, 3, 4];
@@ -169,6 +170,12 @@ pub(super) fn choices(id: u8) -> (Vec<String>, Option<usize>) {
             t!("Всегда", "Always", ar: "دائمًا", ja: "常に", pt: "Sempre", zh: "始终", cs: "Vždy", es: "Siempre", de: "Immer", fr: "Toujours", tr: "Her zaman", tw: "始終", ko: "항상", uk: "Завжди", pl: "Zawsze").into(),
             t!("Выкл.", "Off", ar: "إيقاف", ja: "オフ", pt: "Desligado", zh: "关", cs: "Vypnuto", es: "Desactivado", de: "Aus", fr: "Désactivé", tr: "Kapalı", tw: "關閉", ko: "끔", uk: "Вимк.", pl: "Wył.").into(),
         ], Some(toast_mode_index(read_opt(NO_TOASTS_FILE)))),
+        37 => {
+            let mut v = vec![t!("Авто (20 px)", "Auto (20 px)", ar: "تلقائي (20 px)", ja: "自動 (20 px)", pt: "Auto (20 px)", zh: "自动 (20 px)", es: "Auto (20 px)", de: "Auto (20 px)", fr: "Auto (20 px)", tr: "Otomatik (20 px)", tw: "自動 (20 px)", ko: "자동 (20 px)", uk: "Авто (20 px)", pl: "Auto (20 px)").into()];
+            v.extend(STATUS_ICON_PX[1..].iter().map(|px| format!("{px} px")));
+            let cur = read_opt("topbar-status-icon-px.txt");
+            (v, idx(&STATUS_ICON_PX, if STATUS_ICON_PX.contains(&cur) { cur } else { 0 }))
+        }
         _ => super::editors::extra_choices(id).unwrap_or((vec![], None)),
     }
 }
@@ -213,6 +220,7 @@ pub(super) fn choose(owner: HWND, id: u8, i: usize) {
         32 => write_opt("topbar-notify-side.txt", i.min(1) as u32, 0),
         34 => write_opt(NO_TOASTS_FILE, toast_mode_value(i), 0),
         35 => write_opt("topbar-never-combine.txt", i.min(2) as u32, 0),
+        37 => if let Some(&px) = STATUS_ICON_PX.get(i) { write_opt("topbar-status-icon-px.txt", px, 0); },
         _ => { super::editors::extra_choose(id, i); }
     }
 }
@@ -274,6 +282,8 @@ pub(super) fn rows_for(view: super::cards::TopbarView) -> Vec<Row> {
                 ch_h::<30>(t!("Логотип кнопки «Пуск»", "Start button logo", ja: "スタート ボタンのロゴ", pt: "Logotipo do botão Iniciar", zh: "开始按钮图标", cs: "Logo tlačítka Start", es: "Logotipo del botón Inicio", de: "Logo der Start-Schaltfläche", fr: "Logo du bouton Démarrer", tr: "Başlat düğmesi logosu", tw: "「開始」按鈕圖示", ko: "시작 버튼 로고", uk: "Логотип кнопки «Пуск»", pl: "Logo przycisku Start"),
                     t!("Меняет только значок кнопки; меню «Пуск» и его действие остаются прежними", "Changes only the button artwork; Start menu and click behavior stay the same", ja: "ボタンのロゴのみ変更し、スタート メニューやクリック動作は変えません", pt: "Altera apenas o ícone do botão; o menu Iniciar e o clique continuam iguais", zh: "仅更改按钮图案，不影响开始菜单和点击行为", cs: "Mění jen vzhled tlačítka; nabídka Start i chování při kliknutí zůstávají stejné", es: "Solo cambia el diseño del botón; el menú Inicio y el clic siguen igual", de: "Ändert nur das Symbol; Startmenü und Klickverhalten bleiben unverändert", fr: "Modifie uniquement le logo du bouton\u{00A0}; le menu Démarrer et le clic restent identiques", tr: "Yalnızca düğme logosunu değiştirir; Başlat menüsü ve tıklama davranışı aynı kalır", tw: "僅變更按鈕圖案，開始功能表與點擊行為維持不變", ko: "버튼 로고만 변경하며 시작 메뉴와 클릭 동작은 그대로 유지됩니다", uk: "Змінює лише зображення кнопки; меню «Пуск» і клік залишаються без змін", pl: "Zmienia tylko grafikę przycisku; menu Start i działanie kliknięcia pozostają bez zmian")),
                 ch::<7>(t!("Значки трея", "Tray icons", ar: "أيقونات منطقة الإعلام", ja: "トレイ アイコン", pt: "Ícones da bandeja", zh: "托盘图标", es: "Iconos de la bandeja", tw: "系統匣圖示", uk: "Значки трея", fr: "Icônes de notification", de: "Infobereichsymbole", tr: "Sistem tepsisi simgeleri", pl: "Ikony zasobnika")),
+                ch_h::<37>(t!("Значки сети и звука", "Network & sound icons", ar: "أيقونات الشبكة والصوت", ja: "ネットワークと音量アイコン", pt: "Ícones de rede e som", zh: "网络和声音图标", es: "Iconos de red y sonido", de: "Netzwerk- und Tonsymbole", fr: "Icônes réseau et son", tr: "Ağ ve ses simgeleri", tw: "網路與音效圖示", ko: "네트워크 및 소리 아이콘", uk: "Значки мережі та звуку", pl: "Ikony sieci i dźwięku"),
+                    t!("Размер системных значков (сеть, звук, батарея) без влияния на значки приложений", "Size of system status icons (network, sound, battery) without scaling app icons", ar: "حجم أيقونات حالة النظام (الشبكة، الصوت، البطارية) دون التأثير على أيقونات التطبيقات", ja: "アプリアイコンを変えずにシステム状態アイコン（ネットワーク・音量・バッテリー）のサイズを変更", pt: "Tamanho dos ícones de status (rede, som, bateria) sem alterar ícones de apps", zh: "单独调整系统状态图标（网络、声音、电池）大小，不影响应用图标", es: "Tamaño de los iconos de estado (red, sonido, batería) sin cambiar los de apps", de: "Größe der Systemstatussymbole (Netzwerk, Ton, Akku), ohne App-Symbole zu ändern", fr: "Taille des icônes d’état (réseau, son, batterie) sans toucher aux icônes d’apps", tr: "Açık uygulama simgelerini etkilemeden ağ, ses ve pil simgelerinin boyutu", tw: "單獨調整系統狀態圖示（網路、音效、電池）大小，不影響應用程式圖示", ko: "앱 아이콘을 키우지 않고 네트워크·소리·배터리 아이콘 크기만 조절", uk: "Розмір системних значків (мережа, звук, батарея) без впливу на значки програм", pl: "Rozmiar ikon stanu (sieć, dźwięk, bateria) bez zmiany ikon aplikacji")),
                 ch_h::<8>(t!("Значки программ", "App icon size", ar: "حجم أيقونة التطبيق", ja: "アプリのアイコン サイズ", pt: "Tamanho dos ícones", zh: "应用图标大小", es: "Tamaño de iconos", tw: "應用程式圖示大小", uk: "Розмір значків програм", fr: "Taille des icônes d’applications", de: "Größe der App-Symbole", tr: "Uygulama simgesi boyutu", pl: "Rozmiar ikon aplikacji"),
                     t!("Переопределяет размер значков запущенных и закреплённых программ", "Overrides running and pinned app icons (Auto uses Icon size)", ar: "يتجاوز أيقونات التطبيقات قيد التشغيل والمثبّتة (يستخدم «تلقائي» حجم الأيقونة)", zh: "覆盖运行中与固定应用的图标大小（自动跟随百分比）", tw: "覆寫執行中與釘選應用程式圖示大小（自動跟隨百分比）", es: "Anula el tamaño de apps abiertas y ancladas", ja: "実行中・ピン留めアプリアイコンの大きさを上書き", pt: "Substitui o tamanho dos ícones de apps", uk: "Перевизначає розмір значків програм (Авто бере %)", fr: "Pour les applications ouvertes et épinglées (Auto suit la taille des icônes)", de: "Für geöffnete und angeheftete Apps (Auto folgt der Symbolgröße)", tr: "Açık ve sabitlenmiş uygulamalar için (Otomatik, simge boyutunu kullanır)", pl: "Zmienia ikony uruchomionych i przypiętych aplikacji (Auto używa Rozmiaru ikon)")),
                 sw_h::<6>(t!("Коррекция контраста значков", "Icon contrast correction", ar: "تصحيح تباين الأيقونات", ja: "アイコンのコントラスト補正", pt: "Correção de contraste dos ícones", zh: "图标对比度校正", es: "Corrección de contraste de iconos", tw: "圖示對比度校正", uk: "Корекція контрасту значків", fr: "Correction du contraste des icônes", de: "Kontrastkorrektur für Symbole", tr: "Simge kontrast düzeltmesi", pl: "Korekcja kontrastu ikon"),

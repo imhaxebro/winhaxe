@@ -84,6 +84,15 @@ pub(super) unsafe fn position_rows() -> Vec<Row> {
             if !popup.is_null() { InvalidateRect(popup, null(), 0); }
             relook(false);
         }),
+        choice(t!("Значки сети и звука", "Network & sound icons", ar: "أيقونات الشبكة والصوت", ja: "ネットワークと音量アイコン", pt: "Ícones de rede e som", zh: "网络和声音图标", es: "Iconos de red y sonido", de: "Netzwerk- und Tonsymbole", fr: "Icônes réseau et son", tr: "Ağ ve ses simgeleri", tw: "網路與音效圖示", ko: "네트워크 및 소리 아이콘", uk: "Значки мережі та звуку", pl: "Ikony sieci i dźwięku"), &[
+            (0u32, t!("Авто (20 px)", "Auto (20 px)", ar: "تلقائي (20 px)", ja: "自動 (20 px)", pt: "Auto (20 px)", zh: "自动 (20 px)", es: "Auto (20 px)", de: "Auto (20 px)", fr: "Auto (20 px)", tr: "Otomatik (20 px)", tw: "自動 (20 px)", ko: "자동 (20 px)", uk: "Авто (20 px)", pl: "Auto (20 px)").to_string()),
+            (16, "16 px".to_string()), (18, "18 px".to_string()), (20, "20 px".to_string()), (22, "22 px".to_string()), (24, "24 px".to_string()), (26, "26 px".to_string()), (28, "28 px".to_string()),
+        ], crate::opt(Opt::StatusIconPx), |v| {
+            crate::set_opt(Opt::StatusIconPx, v);
+            crate::tray_grid::invalidate();
+            second::invalidate();
+            relook(false);
+        }),
         choice(t!("Значки программ", "App icons", ar: "أيقونات التطبيقات", ja: "アプリのアイコン", pt: "Ícones dos aplicativos", zh: "应用图标", es: "Iconos de las apps", tw: "應用程式圖示", uk: "Значки програм", fr: "Icônes des applications", de: "App-Symbole", tr: "Uygulama simgeleri", pl: "Ikony aplikacji"), &app_icons, crate::opt(Opt::AppIconPx), |v| {
             crate::set_opt(Opt::AppIconPx, v);
             reload_icons();

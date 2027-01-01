@@ -59,9 +59,17 @@ fn pct_logical_width() -> i32 {
     w
 }
 
-/// Active tray grid metrics for the current bar orientation, icon size, text scale, and language label.
+/// Logical pixel size for system status icons (network, sound, battery), independent of open app icons.
+pub(crate) fn status_icon_px() -> i32 {
+    match opt(Opt::StatusIconPx) {
+        0 => crate::tray::tray_px().max(20),
+        v => v.clamp(16, 28) as i32,
+    }
+}
+
+/// Active tray grid metrics for the current bar orientation, status icon size, text scale, and language label.
 pub(crate) fn metrics() -> Grid {
-    let icon = crate::tray::tray_px();
+    let icon = status_icon_px();
     let pct = pct_logical_width();
     LANG_LABEL.with_borrow(|label| Grid::new(icon, pct, label, vert(), opt(Opt::NoBatteryPct) == 0))
 }

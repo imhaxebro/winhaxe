@@ -1,6 +1,6 @@
 //! topbar: widgets: CPU and GPU temperature readers (100% offline, zero extra crates).
-//! CPU priority: HWiNFO64 shared memory -> HWiNFO64 Gadget registry -> PDH ACPI Thermal Zone.
-//! GPU priority: AMD ADL2 (`atiadlxx.dll`) -> NVIDIA NVML (`nvml.dll`) -> HWiNFO64 shared memory.
+//! CPU priority: HWiNFO64 shared memory -> HWiNFO64 Gadget registry -> MSI Afterburner (`MAHMSharedMemory`) -> PDH ACPI Thermal Zone.
+//! GPU priority: AMD ADL2 (`atiadlxx.dll`) -> NVIDIA NVML (`nvml.dll`) -> HWiNFO64 shared memory -> MSI Afterburner.
 use std::ffi::c_void;
 use std::mem::size_of;
 use std::ptr::{null, null_mut};
@@ -20,6 +20,8 @@ use windows_sys::Win32::System::Memory::{
 
 const REFRESH_INTERVAL: Duration = Duration::from_secs(2);
 const HWINFO_SIG: u32 = 0x5369_5748; // "HWiS"
+const MAHM_SIG_BE: u32 = 0x4D41_484D; // 'MAHM'
+const MAHM_SIG_LE: u32 = 0x4D48_414D; // "MAHM" bytes LE
 
 fn valid_temp(val: f64) -> Option<i32> {
     (val.is_finite() && (10.0..=120.0).contains(&val)).then(|| val.round() as i32)
@@ -60,6 +62,7 @@ pub(super) fn cpu_temp() -> Option<i32> {
         read_hwinfo_shared_mem()
             .0
             .or_else(read_hwinfo_gadget_cpu_temp)
+            .or_else(|| read_afterburner_shared_mem().0)
             .or_else(read_acpi_thermal_zone)
     })
 }
@@ -73,6 +76,7 @@ pub(super) fn gpu_temp() -> Option<i32> {
         read_adl_gpu_temp()
             .or_else(read_nvml_gpu_temp)
             .or_else(|| read_hwinfo_shared_mem().1)
+            .or_else(|| read_afterburner_shared_mem().1)
     })
 }
 
@@ -234,7 +238,9 @@ fn read_hwinfo_gadget_cpu_temp() -> Option<i32> {
         if hay.contains("tctl")
             || hay.contains("tdie")
             || hay.contains("cpu package")
+            || hay.contains("cpu die")
             || hay.contains("core max")
+            || hay.contains("ccd")
         {
             return Some(temp);
         }
@@ -246,6 +252,99 @@ fn read_hwinfo_gadget_cpu_temp() -> Option<i32> {
         }
     }
     cpu_fb.or(any_temp)
+}
+
+// ---------- MSI Afterburner shared memory (`MAHMSharedMemory`) ----------
+
+fn parse_afterburner_temps(bytes: &[u8]) -> (Option<i32>, Option<i32>) {
+    if bytes.len() < 32 {
+        return (None, None);
+    }
+    let u32_at = |off: usize| -> Option<u32> {
+        Some(u32::from_le_bytes(bytes.get(off..off + 4)?.try_into().ok()?))
+    };
+    let sig = u32_at(0).unwrap_or(0);
+    if sig != MAHM_SIG_BE && sig != MAHM_SIG_LE {
+        return (None, None);
+    }
+    let (Some(hdr_sz), Some(num_entries), Some(entry_sz)) =
+        (u32_at(8), u32_at(12), u32_at(16))
+    else {
+        return (None, None);
+    };
+    let (hdr_sz, num_entries, entry_sz) =
+        (hdr_sz as usize, num_entries as usize, entry_sz as usize);
+    if hdr_sz < 32 || entry_sz < 1304 || num_entries > 2048 {
+        return (None, None);
+    }
+    let Some(total) = entry_sz.checked_mul(num_entries) else {
+        return (None, None);
+    };
+    if hdr_sz.checked_add(total).is_none_or(|end| end > bytes.len()) {
+        return (None, None);
+    }
+
+    let mut cpu_pref: Option<i32> = None;
+    let mut cpu_fb: Option<i32> = None;
+    let mut gpu_pref: Option<i32> = None;
+
+    for i in 0..num_entries {
+        let base = hdr_sz + i * entry_sz;
+        let Some(val_bytes) = bytes.get(base + 1300..base + 1304) else {
+            continue;
+        };
+        let Ok(arr) = val_bytes.try_into() else {
+            continue;
+        };
+        let Some(temp) = valid_temp(f32::from_le_bytes(arr) as f64) else {
+            continue;
+        };
+        let name = cstr_lower(&bytes[base..base + 260]);
+        let loc_name = cstr_lower(&bytes[base + 520..base + 780]);
+        let units = cstr_lower(&bytes[base + 260..base + 520]);
+        if !units.is_empty() && !units.contains('c') && !units.contains('°') {
+            continue;
+        }
+        let is_temp = name.contains("temp") || loc_name.contains("temp") || units.contains('°');
+        if !is_temp {
+            continue;
+        }
+        if cpu_pref.is_none() && (name == "cpu temperature" || name.contains("cpu package")) {
+            cpu_pref = Some(temp);
+        } else if cpu_fb.is_none() && name.contains("cpu") && !name.contains("gpu") {
+            cpu_fb = Some(temp);
+        }
+        if gpu_pref.is_none() && (name == "gpu temperature" || name == "gpu1 temperature") {
+            gpu_pref = Some(temp);
+        }
+    }
+    (cpu_pref.or(cpu_fb), gpu_pref)
+}
+
+fn read_afterburner_shared_mem() -> (Option<i32>, Option<i32>) {
+    unsafe {
+        let name = wide("MAHMSharedMemory");
+        let h = OpenFileMappingW(FILE_MAP_READ, 0, name.as_ptr());
+        if h.is_null() {
+            return (None, None);
+        }
+        let view = MapViewOfFile(h, FILE_MAP_READ, 0, 0, 0);
+        if view.Value.is_null() {
+            CloseHandle(h);
+            return (None, None);
+        }
+        let mut mbi: MEMORY_BASIC_INFORMATION = std::mem::zeroed();
+        let ok = VirtualQuery(view.Value, &mut mbi, size_of::<MEMORY_BASIC_INFORMATION>()) != 0;
+        let result = if ok && mbi.RegionSize >= 32 {
+            let bytes = std::slice::from_raw_parts(view.Value as *const u8, mbi.RegionSize);
+            parse_afterburner_temps(bytes)
+        } else {
+            (None, None)
+        };
+        UnmapViewOfFile(view);
+        CloseHandle(h);
+        result
+    }
 }
 
 // ---------- PDH ACPI Thermal Zone ----------
@@ -531,5 +630,26 @@ mod tests {
         assert_eq!(kelvin_to_celsius(0.0), None);
         assert_eq!(kelvin_to_celsius(f64::NAN), None);
         assert_eq!(kelvin_to_celsius(273.15), None); // 0°C filtered out
+    }
+
+    #[test]
+    fn parses_afterburner_cpu_and_gpu_temps() {
+        let hdr_sz = 32;
+        let entry_sz = 1324;
+        let mut buf = vec![0u8; hdr_sz + entry_sz * 2];
+        buf[0..4].copy_from_slice(&MAHM_SIG_BE.to_le_bytes());
+        buf[8..12].copy_from_slice(&(hdr_sz as u32).to_le_bytes());
+        buf[12..16].copy_from_slice(&2u32.to_le_bytes());
+        buf[16..20].copy_from_slice(&(entry_sz as u32).to_le_bytes());
+
+        let write_entry = |buf: &mut [u8], idx: usize, name: &str, unit: &str, val: f32| {
+            let base = hdr_sz + idx * entry_sz;
+            buf[base..base + name.len()].copy_from_slice(name.as_bytes());
+            buf[base + 260..base + 260 + unit.len()].copy_from_slice(unit.as_bytes());
+            buf[base + 1300..base + 1304].copy_from_slice(&val.to_le_bytes());
+        };
+        write_entry(&mut buf, 0, "CPU temperature", "C", 54.4);
+        write_entry(&mut buf, 1, "GPU temperature", "C", 49.6);
+        assert_eq!(parse_afterburner_temps(&buf), (Some(54), Some(50)));
     }
 }
