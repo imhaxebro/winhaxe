@@ -3,7 +3,7 @@
 use super::follow;
 use super::paint::{draw, enabled, label, paint, sort};
 use super::ui::{apply, command, create, drop_big_icon, hit, invalidate_header, layout, reload, selected, style_edit};
-use super::*;
+use super::{thumbs, view, *};
 #[cfg(test)]
 use super::paint::matches;
 use crate::{menu, put, SORT_ASC, SORT_COL};
@@ -15,6 +15,7 @@ unsafe fn relook(h: HWND) {
     for f in old.into_iter().filter(|&f| f != 0) { DeleteObject(f as _); }
     style_edit(EDIT.get());
     crate::ui::restyle(h);
+    view::set(h, view::current(), false);
     winrust_common::icons::apply(h, 1);
     layout(h);
 }
@@ -41,6 +42,11 @@ pub(super) unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARA
         follow::WM_BIN_NEWS => {
             let news = *Box::from_raw(lp as *mut follow::News);
             if wp as u64 == GEN.get() { follow::show(h, news); }
+            0
+        }
+        thumbs::WM_BIN_THUMB => {
+            let done = *Box::from_raw(lp as *mut thumbs::Done);
+            thumbs::on_done(wp as u64, done);
             0
         }
         WM_BIN_LOADED => {
@@ -122,6 +128,27 @@ pub(super) unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARA
             if nm.hwndFrom != list { return DefWindowProcW(h, m, wp, lp); }
             match nm.code {
                 NM_CUSTOMDRAW => return draw(lp),
+                LVN_GETDISPINFOW => {
+                    let di = &mut *(lp as *mut NMLVDISPINFOW);
+                    let idx = di.item.iItem as usize;
+                    if di.item.mask & LVIF_IMAGE != 0 { di.item.iImage = 0; }
+                    if di.item.mask & LVIF_TEXT != 0 && !di.item.pszText.is_null() && di.item.cchTextMax > 1 {
+                        let name = ITEMS.with(|c| {
+                            let v = c.try_borrow().ok()?;
+                            let it = v.get(idx)?;
+                            Some(it.orig.file_name().map_or_else(|| it.orig.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned()))
+                        });
+                        if let Some(name) = name {
+                            let cap = di.item.cchTextMax as usize - 1;
+                            let mut n = 0usize;
+                            for ch in name.encode_utf16().take(cap) {
+                                *di.item.pszText.add(n) = ch;
+                                n += 1;
+                            }
+                            *di.item.pszText.add(n) = 0;
+                        }
+                    }
+                }
                 LVN_BEGINDRAG => {
                     let sel = selected();
                     let mut paths: Vec<PathBuf> = ITEMS.with_borrow(|v| sel.iter().filter_map(|&i| v.get(i).map(|it| it.data.clone())).collect());
@@ -129,7 +156,22 @@ pub(super) unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARA
                     if let Some(first) = paths.first().and_then(|p| p.parent()).map(Path::to_path_buf) { paths.retain(|p| p.parent() == Some(first.as_path())); }
                     if !paths.is_empty() { let _ = crate::sh::drag(h as _, list as _, &paths); reload(h); }
                 }
-                LVN_ITEMCHANGED => { InvalidateRect(h, ptr::null(), 0); } // the buttons follow the selection
+                LVN_ITEMCHANGED => {
+                    if view::current().is_icons() {
+                        let lv = &*(lp as *const NMLISTVIEW);
+                        if lv.iItem < 0 {
+                            InvalidateRect(list, ptr::null(), 0);
+                        } else {
+                            let mut r = RECT { left: LVIR_BOUNDS as i32, ..std::mem::zeroed() };
+                            if put(list, LVM_GETITEMRECT, lv.iItem as usize, &mut r as *mut _ as isize) != 0 {
+                                let pad = crate::ui::sc(6);
+                                let d = RECT { left: r.left - pad, top: r.top - pad, right: r.right + pad, bottom: r.bottom + pad };
+                                InvalidateRect(list, &d, 0);
+                            }
+                        }
+                    }
+                    InvalidateRect(h, ptr::null(), 0); // the buttons follow the selection
+                }
                 LVN_COLUMNCLICK => {
                     let c = (*(lp as *const NMLISTVIEW)).iSubItem as usize;
                     let asc = if SORT_COL.load(Relaxed) == c { !SORT_ASC.load(Relaxed) } else { c != 2 && c != 3 }; // dates and sizes start big
@@ -148,7 +190,12 @@ pub(super) unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARA
                     } else if get(Action::ExplorerSearch).matches(mods, vk) {
                         SetFocus(EDIT.get());
                     } else {
+                        let ctrl_shift = winrust_common::shortcuts::MOD_CONTROL | winrust_common::shortcuts::MOD_SHIFT;
                         match vk {
+                            0x31 if mods == ctrl_shift => view::set(h, view::BinView::ExtraLarge, true),
+                            0x32 if mods == ctrl_shift => view::set(h, view::BinView::Large, true),
+                            0x33 if mods == ctrl_shift => view::set(h, view::BinView::Medium, true),
+                            0x36 if mods == ctrl_shift => view::set(h, view::BinView::Details, true),
                             0x2E => command(h, DELETE),
                             0x0D => command(h, RESTORE),
                             0x41 if mods == winrust_common::shortcuts::MOD_CONTROL => {
@@ -166,16 +213,30 @@ pub(super) unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARA
         }
         // a right click, the menu key or Shift+F10 (lp -1: under the selected row)
         WM_CONTEXTMENU if wp as HWND == LIST.get() => {
+            let pm = CreatePopupMenu();
             if !selected().is_empty() {
-                let pm = CreatePopupMenu();
                 menu::item(pm, RESTORE, "\u{E7A7}", label(RESTORE), false);
                 menu::item(pm, DELETE, "\u{E74D}", t!("Удалить навсегда", "Delete permanently", ja: "完全に削除", pt: "Excluir permanentemente", zh: "永久删除", es: "Eliminar permanentemente", de: "Endgültig löschen", fr: "Supprimer définitivement", tr: "Kalıcı olarak sil", tw: "永久刪除", uk: "Видалити остаточно", ar: "حذف نهائي", pl: "Usuń trwale"), false);
-                let id = menu::track_at(h, pm, (lp as i32 == -1).then(|| crate::handlers::under_selected(LIST.get()).1));
-                if id > 0 { command(h, id as usize); }
+                menu::sep(pm);
+                let sub = CreatePopupMenu();
+                view::append_menu(sub);
+                menu::submenu(pm, view::current().glyph(), view::button_title(), sub);
+            } else {
+                view::append_menu(pm);
+                menu::sep(pm);
+                menu::item(pm, REFRESH_CMD, "\u{E72C}", t!("Обновить", "Refresh", ar: "تحديث", ja: "最新の情報に更新", pt: "Atualizar", zh: "刷新", es: "Actualizar", de: "Aktualisieren", fr: "Actualiser", tr: "Yenile", tw: "重新整理", ko: "새로 고침", uk: "Оновити", pl: "Odśwież"), false);
             }
+            let id = menu::track_at(h, pm, (lp as i32 == -1 && !selected().is_empty()).then(|| crate::handlers::under_selected(LIST.get()).1));
+            if id > 0 { command(h, id as usize); }
             0
         }
-        WM_DESTROY => { PostQuitMessage(0); 0 }
+        WM_DESTROY => {
+            thumbs::clear();
+            view::destroy_imagelist();
+            drop_big_icon();
+            PostQuitMessage(0);
+            0
+        }
         _ => DefWindowProcW(h, m, wp, lp),
     }
 }

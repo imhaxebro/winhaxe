@@ -76,6 +76,11 @@ Every network client, remote downloader, and auto-update task has been stripped 
 
 > **Compatibility:** Live wallpaper tools that attach to `Progman` → `0x052C` → child `WorkerW` (such as Wallpaper Engine or Piko/HAXEWallpaper) work alongside WinHAXE Explorer. Keep WinHAXE's own built-in video wallpaper disabled if you use another wallpaper engine.
 
+### What's New in `v0.9.4`
+
+- **Recycle Bin Icon Views, Live Thumbnails & `Ctrl + MouseWheel` Zoom:** WinHAXE's Recycle Bin (`rust-explorer --bin`) now supports **Details**, **Medium icons**, **Large icons**, and **Extra large icons** via the header **View** button, right-click menu, `Ctrl+Shift+1/2/3/6`, or `Ctrl + MouseWheel` zoom.
+- **Async File & Photo Previews:** Deleted photos, videos, and documents render real thumbnails asynchronously from their `$R*` data files via `IShellItemImageFactory`, falling back cleanly to crisp high-DPI `SHIL_EXTRALARGE`/`SHIL_JUMBO` system icons while remembering your chosen view mode across launches.
+
 ### What's New in `v0.9.3`
 
 - **Side-by-Side Live Taskbar Window Previews Fixed:** Hovering or left-clicking a grouped taskbar icon with multiple windows now reliably shows side-by-side live DWM thumbnail preview cards instead of falling back to the vertical app menu.
@@ -171,6 +176,11 @@ Derleme öncesinde tüm dış ağ bağlantıları, indiriciler ve otomatik günc
 | **Debloat / Purge** | `debloat.exe` / `purge.exe` | İsteğe bağlı geri alınabilir temizlik (`debloat`) ve kalıcı gömülü uygulama kaldırma (`purge`). |
 
 > **Canlı Duvar Kağıdı Uyumu:** `Progman` → `0x052C` → çocuk `WorkerW` kullanan canlı duvar kağıdı motorları (Wallpaper Engine veya Piko/HAXEWallpaper) WinHAXE Explorer ile uyumlu çalışır. Başka bir duvar kağıdı motoru kullanıyorsanız WinHAXE'nin dahili video duvar kağıdını kapalı bırakın.
+
+### `v0.9.4` Yenilikleri
+
+- **Geri Dönüşüm Kutusu Simge Görünümleri, Önizlemeler ve `Ctrl + Fare Tekerleği` Yakınlaştırma:** WinHAXE Geri Dönüşüm Kutusu (`rust-explorer --bin`) artık üst çubuktaki **Görünüm** düğmesi, sağ tık menüsü, `Ctrl+Shift+1/2/3/6` kısayolları veya `Ctrl + Fare Tekerleği` ile **Ayrıntılar**, **Orta boy simgeler**, **Büyük simgeler** ve **Çok büyük simgeler** arasında geçiş yapar.
+- **Asenkron Fotoğraf ve Dosya Önizlemeleri:** Silinen fotoğraf, video ve belgeler `$R*` veri dosyalarından `IShellItemImageFactory` ile arka planda gerçek önizleme olarak yüklenir; önizlemesi olmayan öğelerde yüksek DPI `SHIL_EXTRALARGE`/`SHIL_JUMBO` sistem simgeleri gösterilir ve seçilen görünüm modu hatırlanır.
 
 ### `v0.9.3` Yenilikleri
 

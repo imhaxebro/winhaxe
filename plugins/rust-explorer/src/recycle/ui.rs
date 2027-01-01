@@ -1,7 +1,7 @@
 //! rust-explorer --bin: window creation, background reload, commands, and layout.
 
 use super::paint::{buttons, count, inside, matches, rc, search_rect, title};
-use super::{window, *};
+use super::{view, window, *};
 use crate::{put, warn, SORT_ASC, SORT_COL};
 use std::collections::HashSet;
 use windows_sys::Win32::{Graphics::Gdi::*, System::LibraryLoader::GetModuleHandleW, UI::{Controls::*, Input::KeyboardAndMouse::SetFocus, Shell::*, WindowsAndMessaging::*}};
@@ -52,7 +52,7 @@ pub fn run() {
 
 pub(super) unsafe fn create(h: HWND) {
     let inst = GetModuleHandleW(ptr::null());
-    let style = WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS | LVS_OWNERDATA;
+    let style = WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS | LVS_OWNERDATA | LVS_AUTOARRANGE;
     let list = CreateWindowExW(0, w("SysListView32").as_ptr(), ptr::null(), style, 0, 0, 0, 0, h, ptr::null_mut(), inst, ptr::null());
     put(list, LVM_SETEXTENDEDLISTVIEWSTYLE, 0, (LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER) as isize);
     let mut fi: SHFILEINFOW = std::mem::zeroed();
@@ -74,7 +74,9 @@ pub(super) unsafe fn create(h: HWND) {
         put(list, LVM_INSERTCOLUMNW, i, &c as *const _ as isize);
     }
     crate::ui::style_list(list);
+    SetWindowSubclass(list, Some(bin_list_sub), 2, 0);
     LIST.set(list);
+    view::set(h, view::load_saved(), false);
     let edit = CreateWindowExW(0, w("EDIT").as_ptr(), ptr::null(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL as u32, 0, 0, 0, 0, h, EDIT_ID as _, inst, ptr::null());
     EDIT.set(edit);
     style_edit(edit);
@@ -136,7 +138,9 @@ pub(super) unsafe fn apply(h: HWND) {
     none.stateMask = LVIS_SELECTED | LVIS_FOCUSED;
     put(lst, LVM_SETITEMSTATE, usize::MAX, &none as *const _ as isize); // rows moved: nothing stays selected
     put(lst, LVM_SETITEMCOUNT, n, 0);
-    crate::ui::fit_columns(lst); // the vertical scroll bar came or went
+    if !view::current().is_icons() {
+        crate::ui::fit_columns(lst); // the vertical scroll bar came or went
+    }
     InvalidateRect(lst, ptr::null(), 0);
     InvalidateRect(h, ptr::null(), 0);
 }
@@ -148,6 +152,16 @@ pub(super) unsafe fn style_edit(edit: HWND) {
     SendMessageW(edit, 0x1501, 1, hint.as_ptr() as isize); // EM_SETCUEBANNER, shown while focused too
     let old = EDIT_BRUSH.replace(0);
     if old != 0 { DeleteObject(old as _); }
+}
+
+/// Ctrl+MouseWheel over the Recycle Bin list zooms cleanly between Details, Medium, Large, and Extra large icons.
+unsafe extern "system" fn bin_list_sub(h: HWND, m: u32, wp: WPARAM, lp: LPARAM, _id: usize, _data: usize) -> LRESULT {
+    if m == WM_MOUSEWHEEL && (wp & 0x0008) != 0 {
+        let delta = ((wp >> 16) & 0xFFFF) as i16 as i32;
+        view::on_ctrl_wheel(GetParent(h), delta);
+        return 0;
+    }
+    DefSubclassProc(h, m, wp, lp)
 }
 
 /// Esc clears the search, Down / Enter go to the list.
@@ -231,6 +245,19 @@ pub(super) unsafe fn command(h: HWND, id: usize) {
                 }
             }
         }
+        VIEW_BTN => {
+            let anchor = buttons(h)
+                .into_iter()
+                .find(|&(bid, _)| bid == VIEW_BTN)
+                .map(|(_, r)| view::menu_anchor(h, r));
+            view::open_menu(h, anchor);
+        }
+        BIN_VIEW_XL | BIN_VIEW_LARGE | BIN_VIEW_MEDIUM | BIN_VIEW_DETAILS => {
+            if let Some(v) = view::BinView::from_menu_id(id) {
+                view::set(h, v, true);
+            }
+        }
+        REFRESH_CMD => reload(h),
         _ => {}
     }
 }
@@ -241,7 +268,11 @@ pub(super) unsafe fn layout(h: HWND) {
     let (pad, top) = (crate::ui::sc(12), crate::ui::sc(HEAD_H));
     let list = LIST.get();
     MoveWindow(list, pad, top, (r.right - 2 * pad).max(0), (r.bottom - top - pad).max(0), 1);
-    crate::ui::fit_columns(list);
+    if view::current().is_icons() {
+        put(list, LVM_ARRANGE, LVA_DEFAULT as usize, 0);
+    } else {
+        crate::ui::fit_columns(list);
+    }
     let sr = search_rect(h);
     let eh = crate::ui::sc(20);
     MoveWindow(EDIT.get(), sr.left + crate::ui::sc(42), (sr.top + sr.bottom - eh) / 2, (sr.right - sr.left - crate::ui::sc(56)).max(0), eh, 1);

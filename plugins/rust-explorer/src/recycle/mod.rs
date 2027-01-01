@@ -5,7 +5,9 @@
 
 mod follow;
 mod paint;
+mod thumbs;
 mod ui;
+mod view;
 mod window;
 
 pub use ui::{empty_from_menu, run};
@@ -21,6 +23,12 @@ pub(super) const RESTORE: usize = 101;
 pub(super) const DELETE: usize = 102;
 pub(super) const RESTORE_ALL: usize = 103;
 pub(super) const EMPTY: usize = 104;
+pub(super) const VIEW_BTN: usize = 105;
+pub(super) const BIN_VIEW_XL: usize = 110;
+pub(super) const BIN_VIEW_LARGE: usize = 111;
+pub(super) const BIN_VIEW_MEDIUM: usize = 112;
+pub(super) const BIN_VIEW_DETAILS: usize = 113;
+pub(super) const REFRESH_CMD: usize = 114;
 pub(super) const BTNS: [usize; 4] = [RESTORE, DELETE, RESTORE_ALL, EMPTY];
 pub(super) const HEAD_H: i32 = 136;
 pub(super) const EDIT_ID: usize = 200;

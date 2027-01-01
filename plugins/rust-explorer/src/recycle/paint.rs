@@ -1,9 +1,12 @@
 //! rust-explorer --bin: sorting, layout metrics, header painting, and row drawing.
 
 use super::ui::selected;
-use super::*;
+use super::{thumbs, view, *};
 use crate::{icon_of, name_key, put, size_text, sort_by};
-use windows_sys::Win32::Graphics::Gdi::*;
+use windows_sys::Win32::Graphics::{
+    Gdi::*,
+    GdiPlus::{GdipCreateFromHDC, GdipDeleteGraphics, GdipDrawImageRectI, GpGraphics, GpImage},
+};
 use windows_sys::Win32::UI::{Controls::*, Input::KeyboardAndMouse::GetFocus, Shell::{SHGSI_ICON, SHGSI_LARGEICON, SHGetStockIconInfo, SHSTOCKICONINFO, SIID_RECYCLER, SIID_RECYCLERFULL}, WindowsAndMessaging::*};
 use winrust_common::{style::mix, t, tf};
 
@@ -45,17 +48,25 @@ pub(super) fn label(id: usize) -> &'static str {
         // with a search it acts on what is shown, and says so
         RESTORE_ALL if !QUERY.with_borrow(|q| q.trim().is_empty()) => t!("Восстановить найденные", "Restore found", ar: "استعادة ما وُجد", ja: "見つかった項目を元に戻す", pt: "Restaurar encontrados", zh: "还原找到的项目", es: "Restaurar los encontrados", de: "Gefundene wiederherstellen", fr: "Restaurer les éléments trouvés", tr: "Bulunanları geri yükle", tw: "還原找到的項目", uk: "Відновити знайдені", pl: "Przywróć znalezione"),
         RESTORE_ALL => t!("Восстановить все", "Restore all", ar: "استعادة الكل", ja: "すべて元に戻す", pt: "Restaurar tudo", zh: "全部还原", es: "Restaurar todo", de: "Alle wiederherstellen", fr: "Tout restaurer", tr: "Hepsini geri yükle", tw: "全部還原", uk: "Відновити всі", pl: "Przywróć wszystko"),
+        VIEW_BTN => view::button_title(),
         _ => t!("Очистить корзину", "Empty Recycle Bin", ar: "إفراغ سلة المحذوفات", ja: "ごみ箱を空にする", pt: "Esvaziar Lixeira", zh: "清空回收站", es: "Vaciar la Papelera de reciclaje", de: "Papierkorb leeren", fr: "Vider la Corbeille", tr: "Geri Dönüşüm Kutusu'nu boşalt", tw: "清理資源回收筒", uk: "Очистити Кошик", pl: "Opróżnij Kosz"),
     }
 }
 
 pub(super) fn glyph(id: usize) -> &'static str {
-    match id { RESTORE => "\u{E7A7}", DELETE => "\u{E74D}", RESTORE_ALL => "\u{E777}", _ => "\u{E894}" }
+    match id {
+        RESTORE => "\u{E7A7}",
+        DELETE => "\u{E74D}",
+        RESTORE_ALL => "\u{E777}",
+        VIEW_BTN => view::current().glyph(),
+        _ => "\u{E894}",
+    }
 }
 
 pub(super) fn count() -> usize { ITEMS.with_borrow(|v| v.len()) }
 
 pub(super) fn enabled(id: usize) -> bool {
+    if id == VIEW_BTN { return true; }
     if LOADING.get() { return false; }
     match id {
         RESTORE | DELETE => !selected().is_empty(),
@@ -64,13 +75,15 @@ pub(super) fn enabled(id: usize) -> bool {
     }
 }
 
-/// The header buttons, in a row under the title, as wide as their labels.
+/// The header buttons, in a row under the title, as wide as their labels, plus the right-aligned View dropdown.
 pub(super) unsafe fn buttons(h: HWND) -> Vec<(usize, RECT)> {
+    let mut cr: RECT = std::mem::zeroed();
+    GetClientRect(h, &mut cr);
     let dc = GetDC(h);
     let of = SelectObject(dc, fonts()[1] as _);
     let (y0, y1) = (crate::ui::sc(84), crate::ui::sc(120));
     let mut x = crate::ui::sc(20);
-    let v: Vec<(usize, RECT)> = BTNS.iter().map(|&id| {
+    let mut v: Vec<(usize, RECT)> = BTNS.iter().map(|&id| {
         let s: Vec<u16> = label(id).encode_utf16().collect();
         let mut sz: SIZE = std::mem::zeroed();
         GetTextExtentPoint32W(dc, s.as_ptr(), s.len() as i32, &mut sz);
@@ -79,6 +92,12 @@ pub(super) unsafe fn buttons(h: HWND) -> Vec<(usize, RECT)> {
         x += width + crate::ui::sc(8);
         (id, r)
     }).collect();
+    let vs: Vec<u16> = label(VIEW_BTN).encode_utf16().collect();
+    let mut vsz: SIZE = std::mem::zeroed();
+    GetTextExtentPoint32W(dc, vs.as_ptr(), vs.len() as i32, &mut vsz);
+    let vw = crate::ui::sc(14) + crate::ui::sc(16) + crate::ui::sc(8) + vsz.cx + crate::ui::sc(26);
+    let vx = (cr.right - crate::ui::sc(20) - vw).max(x);
+    v.push((VIEW_BTN, rc(vx, y0, vx + vw, y1)));
     SelectObject(dc, of);
     ReleaseDC(h, dc);
     v
@@ -173,7 +192,13 @@ pub(super) unsafe fn paint(h: HWND) {
         SelectObject(dc, f_glyph as _);
         crate::ui::text(dc, glyph(id), rc(r.left + crate::ui::sc(14), r.top, r.left + crate::ui::sc(30), r.bottom), fg, DT_LEFT);
         SelectObject(dc, f_body as _);
-        crate::ui::text(dc, label(id), rc(r.left + crate::ui::sc(38), r.top, r.right - crate::ui::sc(12), r.bottom), fg, DT_LEFT);
+        let right_pad = if id == VIEW_BTN { crate::ui::sc(24) } else { crate::ui::sc(12) };
+        crate::ui::text(dc, label(id), rc(r.left + crate::ui::sc(38), r.top, r.right - right_pad, r.bottom), fg, DT_LEFT);
+        if id == VIEW_BTN {
+            let f_chev = crate::ui::kept_font(10, 400, winrust_common::style::icon_face()) as HFONT;
+            SelectObject(dc, f_chev as _);
+            crate::ui::text(dc, "\u{E70D}", rc(r.right - crate::ui::sc(22), r.top, r.right - crate::ui::sc(8), r.bottom), pal.dim, DT_RIGHT);
+        }
     }
     SelectObject(dc, of);
     BitBlt(wdc, 0, 0, cr.right, cr.bottom, dc, 0, 0, SRCCOPY);
@@ -189,10 +214,13 @@ pub(super) unsafe fn draw(lp: LPARAM) -> LRESULT {
     GetClientRect(list, &mut cr);
     let pal = crate::ui::pal();
     let [_, f_body, f_small, _] = fonts();
+    let cur_view = view::current();
     match cd.nmcd.dwDrawStage {
         CDDS_PREPAINT => (CDRF_NOTIFYITEMDRAW | CDRF_NOTIFYPOSTPAINT) as isize,
         CDDS_POSTPAINT => {
-            crate::ui::clear_below_rows(list, dc, cr, count() as isize);
+            if !cur_view.is_icons() {
+                crate::ui::clear_below_rows(list, dc, cr, count() as isize);
+            }
             if count() == 0 && LOADING.get() {
                 let mid = cr.bottom / 3;
                 SetBkMode(dc, TRANSPARENT as i32);
@@ -219,9 +247,9 @@ pub(super) unsafe fn draw(lp: LPARAM) -> LRESULT {
                 let it = v.get(i)?;
                 let fetch = (it.icon < 0).then(|| (it.orig.clone(), it.dir));
                 let name = it.orig.file_name().map_or_else(|| it.orig.to_string_lossy().into_owned(), |n| n.to_string_lossy().into_owned());
-                Some((name, it.orig.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(), it.deleted, it.size, it.icon, fetch))
+                Some((name, it.orig.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(), it.data.clone(), it.dir, it.deleted, it.size, it.icon, fetch))
             });
-            let Some((name, from, deleted, size, mut icon, fetch)) = row else { return CDRF_DODEFAULT as isize };
+            let Some((name, from, data, dir, deleted, size, mut icon, fetch)) = row else { return CDRF_DODEFAULT as isize };
             if let Some((orig, dir)) = fetch {
                 icon = icon_of(&orig, dir);
                 ITEMS.with(|c| if let Ok(mut v) = c.try_borrow_mut() {
@@ -229,6 +257,10 @@ pub(super) unsafe fn draw(lp: LPARAM) -> LRESULT {
                         it.icon = icon;
                     }
                 });
+            }
+            if cur_view.is_icons() {
+                draw_icon_tile(list, dc, i, cur_view, &name, &data, dir, icon, pal, f_body);
+                return CDRF_SKIPDEFAULT as isize;
             }
             let mut r = RECT { left: LVIR_BOUNDS as i32, ..std::mem::zeroed() };
             put(list, LVM_GETITEMRECT, i, &mut r as *mut _ as isize);
@@ -269,5 +301,80 @@ pub(super) unsafe fn draw(lp: LPARAM) -> LRESULT {
         }
         _ => CDRF_DODEFAULT as isize,
     }
+}
+
+/// Draws a single Recycle Bin item in Medium / Large / Extra large icon view: rounded card on hover/selection,
+/// centered thumbnail (or crisp scaled system icon), and 1–2 line wrapped filename below.
+unsafe fn draw_icon_tile(
+    list: HWND,
+    dc: HDC,
+    i: usize,
+    cur_view: view::BinView,
+    name: &str,
+    data: &Path,
+    dir: bool,
+    icon: i32,
+    pal: &winrust_common::style::Pal,
+    f_body: HFONT,
+) {
+    let mut icon_rc = RECT { left: LVIR_ICON as i32, ..std::mem::zeroed() };
+    if put(list, LVM_GETITEMRECT, i, &mut icon_rc as *mut _ as isize) == 0 { return; }
+    let mut bounds = RECT { left: LVIR_BOUNDS as i32, ..std::mem::zeroed() };
+    put(list, LVM_GETITEMRECT, i, &mut bounds as *mut _ as isize);
+
+    let cl = view::cell_layout(cur_view, view::line_height());
+    let of = SelectObject(dc, f_body as _);
+    let text_w = (cl.card_w - crate::ui::sc(12)).max(crate::ui::sc(48));
+    let (wrapped, two_lines) = crate::ui::fit_label(dc, name, text_w, cl.line_h);
+    let text_h = if two_lines { cl.line_h * 2 } else { cl.line_h };
+    let (card, img, label_rc) = view::tile_rects(icon_rc, cl, text_h);
+
+    let clear = rc(
+        card.left.min(bounds.left) - crate::ui::sc(2),
+        card.top.min(bounds.top) - crate::ui::sc(2),
+        card.right.max(bounds.right) + crate::ui::sc(2),
+        (card.top + cl.card_h).max(bounds.bottom) + crate::ui::sc(2),
+    );
+    crate::ui::fill_rect_solid(dc, &clear, crate::ui::listbg());
+
+    let sel = put(list, LVM_GETITEMSTATE, i, LVIS_SELECTED as isize) as u32 & LVIS_SELECTED != 0;
+    let hot = crate::ui::row_hot() == i as isize;
+    let focus = GetFocus() == list;
+    let bg = match (sel, focus) {
+        (true, true) => mix(crate::ui::listbg(), pal.accent, if hot { 0.26 } else { 0.20 }),
+        (true, false) => mix(crate::ui::listbg(), pal.text, 0.10),
+        _ if hot => mix(crate::ui::listbg(), pal.text, 0.055),
+        _ => crate::ui::listbg(),
+    };
+    if bg != crate::ui::listbg() {
+        crate::ui::fill(dc, card, bg, crate::ui::sc(10));
+    }
+
+    let gp = thumbs::get_or_request(GetParent(list), data, dir, icon, cl.thumb_px);
+    if !gp.is_null() {
+        let mut g: *mut GpGraphics = ptr::null_mut();
+        if GdipCreateFromHDC(dc, &mut g) == 0 && !g.is_null() {
+            GdipDrawImageRectI(g, gp as *mut GpImage, img.left, img.top, cl.thumb_px, cl.thumb_px);
+            GdipDeleteGraphics(g);
+        }
+    } else {
+        // Subtle placeholder while the background worker renders the real thumbnail or jumbo icon.
+        crate::ui::fill(dc, img, mix(crate::ui::listbg(), pal.text, 0.04), crate::ui::sc(8));
+        if icon >= 0 {
+            let himl = put(list, LVM_GETIMAGELIST, LVSIL_SMALL as usize, 0);
+            let (mut iw, mut ih) = (0, 0);
+            ImageList_GetIconSize(himl as _, &mut iw, &mut ih);
+            if iw > 0 && ih > 0 {
+                ImageList_Draw(himl as _, icon, dc, img.left + (cl.thumb_px - iw) / 2, img.top + (cl.thumb_px - ih) / 2, ILD_TRANSPARENT);
+            }
+        }
+    }
+
+    SetBkMode(dc, TRANSPARENT as i32);
+    SetTextColor(dc, pal.text);
+    let mut tr = label_rc;
+    let wlabel = w(&wrapped);
+    DrawTextW(dc, wlabel.as_ptr(), -1, &mut tr, DT_CENTER | DT_WORDBREAK | DT_NOPREFIX | DT_TOP);
+    SelectObject(dc, of);
 }
 

@@ -31,8 +31,8 @@
 127 ICON "../../assets/icons/explorer/c7.ico"
 
 1 VERSIONINFO
-FILEVERSION 0,9,1,0
-PRODUCTVERSION 0,9,1,0
+FILEVERSION 0,9,4,0
+PRODUCTVERSION 0,9,4,0
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
@@ -40,10 +40,10 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "HAXE"
             VALUE "FileDescription", "WinHAXE Explorer"
-            VALUE "FileVersion", "0.9.1.0"
+            VALUE "FileVersion", "0.9.4.0"
             VALUE "OriginalFilename", "rust-explorer.exe"
             VALUE "ProductName", "WinHAXE"
-            VALUE "ProductVersion", "0.9.1.0"
+            VALUE "ProductVersion", "0.9.4.0"
         END
     END
     BLOCK "VarFileInfo"

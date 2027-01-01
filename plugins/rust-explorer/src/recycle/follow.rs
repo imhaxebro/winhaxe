@@ -77,7 +77,7 @@ pub(super) unsafe fn show(h: HWND, news: News) {
         }
     }
     let mut r = RECT { left: LVIR_BOUNDS as i32, ..std::mem::zeroed() };
-    if old_top > 0 && let Some(i) = rows.iter().position(|p| top.as_ref() == Some(p)) && put(list, LVM_GETITEMRECT, 0, &mut r as *mut _ as isize) != 0 {
+    if !super::view::current().is_icons() && old_top > 0 && let Some(i) = rows.iter().position(|p| top.as_ref() == Some(p)) && put(list, LVM_GETITEMRECT, 0, &mut r as *mut _ as isize) != 0 {
         put(list, LVM_SCROLL, 0, (i as isize - put(list, LVM_GETTOPINDEX, 0, 0)) * (r.bottom - r.top) as isize);
     }
 }
