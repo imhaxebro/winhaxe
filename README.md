@@ -76,6 +76,10 @@ Every network client, remote downloader, and auto-update task has been stripped 
 
 > **Compatibility:** Live wallpaper tools that attach to `Progman` → `0x052C` → child `WorkerW` (such as Wallpaper Engine or Piko/HAXEWallpaper) work alongside WinHAXE Explorer. Keep WinHAXE's own built-in video wallpaper disabled if you use another wallpaper engine.
 
+### What's New in `v0.9.6`
+
+- **Clean Desktop Icon Dragging (No Enlarged 96×96 Shell Thumbnail):** Desktop icon drags in `rust-explorer` now use plain OLE `DoDragDrop` with a dedicated `IDropSource` and suppress `IDropTargetHelper` on the desktop itself — eliminating the oversized white-bordered 96×96 Shell card and `→ Move` tooltip that stacked over the normal-sized desktop drag ghost, while keeping cross-window drag-and-drop into Explorer, folders, Recycle Bin, and third-party apps fully intact.
+
 ### What's New in `v0.9.5`
 
 - **Independent Network & Sound Icon Sizing (`16–28 px`):** Fixed the `11/16` height squash on system status glyphs (Network, Sound, Battery) and added a dedicated **Network & sound icons** size setting (`Auto 20 px`, `16–28 px`) in both Bar Settings and WinHAXE Settings — scaling system status icons cleanly without enlarging open app icons.
@@ -181,6 +185,10 @@ Derleme öncesinde tüm dış ağ bağlantıları, indiriciler ve otomatik günc
 | **Debloat / Purge** | `debloat.exe` / `purge.exe` | İsteğe bağlı geri alınabilir temizlik (`debloat`) ve kalıcı gömülü uygulama kaldırma (`purge`). |
 
 > **Canlı Duvar Kağıdı Uyumu:** `Progman` → `0x052C` → çocuk `WorkerW` kullanan canlı duvar kağıdı motorları (Wallpaper Engine veya Piko/HAXEWallpaper) WinHAXE Explorer ile uyumlu çalışır. Başka bir duvar kağıdı motoru kullanıyorsanız WinHAXE'nin dahili video duvar kağıdını kapalı bırakın.
+
+### `v0.9.6` Yenilikleri
+
+- **Masaüstünde Temiz Simge Sürükleme (Büyüyen 96×96 Kabuk Kutusu Kaldırıldı):** `rust-explorer` masaüstü sürüklemelerinde artık özel `IDropSource` ile saf OLE `DoDragDrop` kullanılır ve masaüstü hedefinde `IDropTargetHelper` bastırılır — böylece normal boyuttaki sürükleme simgesinin üstüne binen dev beyaz çerçeveli 96×96 Windows önizleme kutusu ve `→ Taşı` etiketi tamamen kaldırılır; klasörlere, Geri Dönüşüm Kutusuna ve dış pencerelere sürükle-bırak eksiksiz çalışmaya devam eder.
 
 ### `v0.9.5` Yenilikleri
 

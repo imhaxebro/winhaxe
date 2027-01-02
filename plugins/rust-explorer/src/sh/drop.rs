@@ -6,7 +6,7 @@ mod background;
 pub(super) mod lifetime;
 
 #[implement(IDropTarget)]
-struct DropT { main: isize, own: isize, dragged: std::cell::RefCell<Vec<PathBuf>>, pin: std::cell::Cell<bool>, pin_ok: std::cell::Cell<bool>, lit: std::cell::Cell<isize>, right: std::cell::Cell<bool>, helper: Option<IDropTargetHelper>, virtual_files: std::cell::Cell<bool>, data: std::cell::RefCell<Option<IDataObject>>, orig_desc: std::cell::RefCell<Option<Vec<u8>>>, desc_set: std::cell::Cell<bool> }
+struct DropT { main: isize, own: isize, dragged: std::cell::RefCell<Vec<PathBuf>>, pin: std::cell::Cell<bool>, pin_ok: std::cell::Cell<bool>, lit: std::cell::Cell<isize>, right: std::cell::Cell<bool>, helper: Option<IDropTargetHelper>, helper_active: std::cell::Cell<bool>, virtual_files: std::cell::Cell<bool>, data: std::cell::RefCell<Option<IDataObject>>, orig_desc: std::cell::RefCell<Option<Vec<u8>>>, desc_set: std::cell::Cell<bool> }
 
 pub(super) fn transfer(keys: MODIFIERKEYS_FLAGS, allowed: DROPEFFECT, paths: &[PathBuf], to: &std::path::Path) -> DROPEFFECT {
     DROPEFFECT(crate::drop_effect::choose(keys.0, allowed.0, paths, to))
@@ -118,9 +118,11 @@ impl DropT {
         };
     }
     fn notify_drop(&self, o: &Ref<'_, IDataObject>, pt: &POINTL, eff: DROPEFFECT) {
-        if let (Some(h), Ok(obj)) = (&self.helper, o.ok()) {
-            let p = POINT { x: pt.x, y: pt.y };
-            unsafe { let _ = h.Drop(obj, &p, eff); }
+        if self.helper_active.replace(false) {
+            if let (Some(h), Ok(obj)) = (&self.helper, o.ok()) {
+                let p = POINT { x: pt.x, y: pt.y };
+                unsafe { let _ = h.Drop(obj, &p, eff); }
+            }
         }
     }
 }
@@ -139,11 +141,17 @@ impl IDropTarget_Impl for DropT_Impl {
         self.virtual_files.set(paths.is_empty() && (has_hdrop || o.ok().is_ok_and(has_virtual_files)));
         *self.dragged.borrow_mut() = paths;
         self.right.set(k.contains(MK_RBUTTON));
+        // Our own desktop drags render a normal-sized snapped ghost via desk_alpha; suppress the Shell's
+        // enlarged 96x96 IDropTargetHelper card on the desktop so the two previews never stack.
+        let use_helper = !crate::desk::dragging();
+        self.helper_active.set(use_helper);
         unsafe {
             self.offer(k, pt, e);
-            if let (Some(h), Ok(obj)) = (&self.helper, o.ok()) {
-                let p = POINT { x: pt.x, y: pt.y };
-                let _ = h.DragEnter(HWND(self.own as *mut c_void), obj, &p, *e);
+            if use_helper {
+                if let (Some(h), Ok(obj)) = (&self.helper, o.ok()) {
+                    let p = POINT { x: pt.x, y: pt.y };
+                    let _ = h.DragEnter(HWND(self.own as *mut c_void), obj, &p, *e);
+                }
             }
         }
         Ok(())
@@ -155,7 +163,9 @@ impl IDropTarget_Impl for DropT_Impl {
         unsafe {
             self.offer(k, pt, e);
             self.sync_drop_hint();
-            if let Some(h) = &self.helper { let p = POINT { x: pt.x, y: pt.y }; let _ = h.DragOver(&p, *e); }
+            if self.helper_active.get() {
+                if let Some(h) = &self.helper { let p = POINT { x: pt.x, y: pt.y }; let _ = h.DragOver(&p, *e); }
+            }
         }
         Ok(())
     }
@@ -167,7 +177,9 @@ impl IDropTarget_Impl for DropT_Impl {
         }
         self.dragged.take();
         self.finish_input();
-        if let Some(h) = &self.helper { unsafe { let _ = h.DragLeave(); } }
+        if self.helper_active.replace(false) {
+            if let Some(h) = &self.helper { unsafe { let _ = h.DragLeave(); } }
+        }
         Ok(())
     }
     fn Drop(&self, o: Ref<'_, IDataObject>, k: MODIFIERKEYS_FLAGS, pt: &POINTL, e: *mut DROPEFFECT) -> Result<()> {
@@ -303,7 +315,7 @@ pub(super) fn restore_dropped(main: isize, paths: &[PathBuf], to: &Path) -> Resu
 
 pub fn register_drop(list: *mut c_void, main: isize) -> Result<()> {
     let helper = unsafe { CoCreateInstance::<_, IDropTargetHelper>(&CLSID_DragDropHelper, None, CLSCTX_INPROC_SERVER).ok() };
-    let t: IDropTarget = DropT { main, own: list as isize, dragged: Default::default(), pin: Default::default(), pin_ok: Default::default(), lit: std::cell::Cell::new(-1), right: Default::default(), helper, virtual_files: Default::default(), data: Default::default(), orig_desc: Default::default(), desc_set: Default::default() }.into();
+    let t: IDropTarget = DropT { main, own: list as isize, dragged: Default::default(), pin: Default::default(), pin_ok: Default::default(), lit: std::cell::Cell::new(-1), right: Default::default(), helper, helper_active: std::cell::Cell::new(false), virtual_files: Default::default(), data: Default::default(), orig_desc: Default::default(), desc_set: Default::default() }.into();
     lifetime::register(HWND(list), &t)
 }
 

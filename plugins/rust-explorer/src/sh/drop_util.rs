@@ -3,12 +3,49 @@ use windows::{core::*, Win32::{Foundation::*, System::{Com::*, DataExchange::Reg
 use super::clip::ui;
 use winrust_common::t;
 
+/// Pure button-state transition for `IDropSource::QueryContinueDrag`, shared with unit tests.
+/// Tracks whichever mouse button started the drag (left or right, including swapped buttons):
+/// Escape or pressing the opposite mouse button cancels, releasing the starting button drops.
+fn continue_drag_result(initial: &std::cell::Cell<u32>, escape: bool, key_state: u32) -> HRESULT {
+    if escape { return DRAGDROP_S_CANCEL; }
+    let buttons = key_state & (MK_LBUTTON.0 | MK_RBUTTON.0);
+    let started = initial.get();
+    if started == 0 {
+        if buttons == 0 { return DRAGDROP_S_DROP; }
+        if buttons == (MK_LBUTTON.0 | MK_RBUTTON.0) { return DRAGDROP_S_CANCEL; }
+        initial.set(buttons);
+        return S_OK;
+    }
+    if buttons & !started != 0 { return DRAGDROP_S_CANCEL; }
+    if buttons & started == 0 { return DRAGDROP_S_DROP; }
+    S_OK
+}
+
+/// Minimal OLE drop source for desktop icon drags: uses standard cursors without invoking
+/// `SHDoDragDrop`'s oversized 96x96 shell thumbnail card on top of the desktop's own ghost preview.
+#[implement(IDropSource)]
+struct PlainDropSource {
+    initial_button: std::cell::Cell<u32>,
+}
+
+impl IDropSource_Impl for PlainDropSource_Impl {
+    fn QueryContinueDrag(&self, fescapepressed: BOOL, grfkeystate: MODIFIERKEYS_FLAGS) -> HRESULT {
+        continue_drag_result(&self.initial_button, fescapepressed.as_bool(), grfkeystate.0)
+    }
+
+    fn GiveFeedback(&self, _dweffect: DROPEFFECT) -> HRESULT {
+        DRAGDROP_S_USEDEFAULTCURSORS
+    }
+}
+
 /// Starts an OLE drag of `paths`. A non-null `list` supplies the shell's default drag image; desktop icon drags
-/// pass null and draw their own live, snapped target preview.
+/// pass null and draw their own live, snapped target preview via `desk_alpha::DragGhost`, using plain OLE
+/// `DoDragDrop` so `SHDoDragDrop` does not paint an enlarged 96x96 shell thumbnail over the desktop icon.
 pub fn drag(h: *mut c_void, list: *mut c_void, paths: &[PathBuf]) -> Result<()> {
     unsafe {
         let hwnd = HWND(h);
         let data = drag_data(hwnd, paths)?;
+        let allowed = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK;
         if !list.is_null() {
             if let Ok(helper) = CoCreateInstance::<_, IDragSourceHelper>(&CLSID_DragDropHelper, None, CLSCTX_INPROC_SERVER) {
                 let mut pt = POINT::default();
@@ -23,8 +60,12 @@ pub fn drag(h: *mut c_void, list: *mut c_void, paths: &[PathBuf]) -> Result<()> 
                 };
                 let _ = helper.InitializeFromWindow(Some(HWND(list)), ppt, &data);
             }
+            SHDoDragDrop(Some(hwnd), &data, None, allowed)?;
+        } else {
+            let source: IDropSource = PlainDropSource { initial_button: std::cell::Cell::new(0) }.into();
+            let mut effect = DROPEFFECT_NONE;
+            DoDragDrop(&data, &source, allowed, &mut effect).ok()?;
         }
-        SHDoDragDrop(Some(hwnd), &data, None, DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK)?;
         Ok(())
     }
 }
@@ -497,5 +538,26 @@ mod tests {
         let _ = std::fs::remove_file(&p);
         unsafe { OleUninitialize() };
         assert_eq!(res, DROPEFFECT_NONE);
+    }
+
+    #[test]
+    fn plain_drop_source_tracks_button_drop_and_cancel() {
+        let init = std::cell::Cell::new(0);
+        // Left-button drag starts, continues, then drops on release.
+        assert_eq!(continue_drag_result(&init, false, MK_LBUTTON.0), S_OK);
+        assert_eq!(continue_drag_result(&init, false, MK_LBUTTON.0), S_OK);
+        assert_eq!(continue_drag_result(&init, true, MK_LBUTTON.0), DRAGDROP_S_CANCEL);
+        assert_eq!(continue_drag_result(&init, false, MK_LBUTTON.0 | MK_RBUTTON.0), DRAGDROP_S_CANCEL);
+        assert_eq!(continue_drag_result(&init, false, 0), DRAGDROP_S_DROP);
+
+        // Right-button drag starts, cancels on left-button chord, drops when released.
+        let rinit = std::cell::Cell::new(0);
+        assert_eq!(continue_drag_result(&rinit, false, MK_RBUTTON.0), S_OK);
+        assert_eq!(continue_drag_result(&rinit, false, MK_LBUTTON.0 | MK_RBUTTON.0), DRAGDROP_S_CANCEL);
+        assert_eq!(continue_drag_result(&rinit, false, 0), DRAGDROP_S_DROP);
+
+        // Immediate release before first QueryContinueDrag completes as drop.
+        let empty = std::cell::Cell::new(0);
+        assert_eq!(continue_drag_result(&empty, false, 0), DRAGDROP_S_DROP);
     }
 }
