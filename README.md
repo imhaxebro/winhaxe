@@ -76,6 +76,10 @@ Every network client, remote downloader, and auto-update task has been stripped 
 
 > **Compatibility:** Live wallpaper tools that attach to `Progman` → `0x052C` → child `WorkerW` (such as Wallpaper Engine or Piko/HAXEWallpaper) work alongside WinHAXE Explorer. Keep WinHAXE's own built-in video wallpaper disabled if you use another wallpaper engine.
 
+### What's New in `v0.9.7`
+
+- **Smooth 1:1 Desktop Icon Dragging:** Desktop drag previews (`desk_alpha::DragGhost`) now track the mouse cursor smoothly pixel-by-pixel instead of teleporting between discrete grid cells, snapping cleanly into the nearest free grid slot on release — combining normal icon sizing with silky-smooth movement on high-refresh displays.
+
 ### What's New in `v0.9.6`
 
 - **Clean Desktop Icon Dragging (No Enlarged 96×96 Shell Thumbnail):** Desktop icon drags in `rust-explorer` now use plain OLE `DoDragDrop` with a dedicated `IDropSource` and suppress `IDropTargetHelper` on the desktop itself — eliminating the oversized white-bordered 96×96 Shell card and `→ Move` tooltip that stacked over the normal-sized desktop drag ghost, while keeping cross-window drag-and-drop into Explorer, folders, Recycle Bin, and third-party apps fully intact.
@@ -185,6 +189,10 @@ Derleme öncesinde tüm dış ağ bağlantıları, indiriciler ve otomatik günc
 | **Debloat / Purge** | `debloat.exe` / `purge.exe` | İsteğe bağlı geri alınabilir temizlik (`debloat`) ve kalıcı gömülü uygulama kaldırma (`purge`). |
 
 > **Canlı Duvar Kağıdı Uyumu:** `Progman` → `0x052C` → çocuk `WorkerW` kullanan canlı duvar kağıdı motorları (Wallpaper Engine veya Piko/HAXEWallpaper) WinHAXE Explorer ile uyumlu çalışır. Başka bir duvar kağıdı motoru kullanıyorsanız WinHAXE'nin dahili video duvar kağıdını kapalı bırakın.
+
+### `v0.9.7` Yenilikleri
+
+- **Masaüstünde Akıcı 1:1 Simge Sürükleme:** Masaüstü sürükleme önizlemesi (`desk_alpha::DragGhost`) artık ~100 px'lik ızgara kareleri arasında zıplayarak kasma hissi yaratmak yerine fare imlecini piksel piksel akıcı biçimde takip eder ve bırakıldığında en yakın boş ızgara hücresine hizalanır.
 
 ### `v0.9.6` Yenilikleri
 

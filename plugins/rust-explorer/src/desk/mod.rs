@@ -16,7 +16,6 @@ pub const DESKTOP_STYLE: u32 = WS_POPUP | WS_CLIPCHILDREN;
 pub const LIST_VIEW: u32 = LVS_ICON | LVS_NOSCROLL | WS_CLIPCHILDREN | WS_CLIPSIBLINGS;
 
 struct DragItem {
-    cell: (i32, i32),
     icon: (i32, i32), // the icon's centre x and top y as drawn
     sys_idx: i32,
     link: bool,
@@ -27,7 +26,6 @@ struct DragPreview {
     grid: Grid,
     px: i32, // the icon size at the window's scale
     items: Vec<DragItem>,
-    taken: HashSet<(i32, i32)>,
 }
 
 thread_local! {

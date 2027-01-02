@@ -145,6 +145,9 @@ impl IDropTarget_Impl for DropT_Impl {
         // enlarged 96x96 IDropTargetHelper card on the desktop so the two previews never stack.
         let use_helper = !crate::desk::dragging();
         self.helper_active.set(use_helper);
+        if crate::desk::dragging() && self.own == crate::ST.with_borrow(|st| st.list as isize) {
+            crate::desk::drag_update_preview_at((pt.x, pt.y));
+        }
         unsafe {
             self.offer(k, pt, e);
             if use_helper {

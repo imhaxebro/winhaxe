@@ -26,24 +26,21 @@ fn clear_preview(list: HWND) {
     hide_preview_ghost(list);
 }
 
-/// Snapshot the selection and its cell positions at drag start. The target preview and the drop use this same
-/// snapshot, so whatever cells are shown are exactly the cells committed on release.
+/// Snapshot the selection and its drawn icon positions at drag start so the drag ghost glides
+/// smoothly 1:1 with the cursor while `drag_end` snaps the final placement to the grid.
 pub fn drag_preview_begin(list: HWND) {
     if DRAG_FROM.get().is_none() { return; }
     let px = ui::sc(desk_metrics::desktop_metrics(desktop_scale()).0).max(1);
     let grid = Grid::of(list);
-    let n = put(list, LVM_GETITEMCOUNT, 0, 0).max(0) as usize;
-    let (mut selected, mut rows) = (HashSet::new(), Vec::new());
+    let mut rows = Vec::new();
     let mut i = -1isize;
     loop {
         i = put(list, LVM_GETNEXTITEM, i as usize, LVNI_SELECTED as isize);
         if i < 0 { break; }
         if let Ok(row) = usize::try_from(i) {
-            selected.insert(row);
             rows.push(row);
         }
     }
-    let taken = (0..n).filter(|i| !selected.contains(i)).filter_map(|i| grid.cell(pos(list, &grid, i))).collect();
     let meta: Vec<(bool, Option<crate::shell_badges::BadgeRef>)> = ST.with_borrow(|st| rows.iter().map(|&row| {
         let Some(r) = st.rows.get(row).filter(|r| !r.hdr) else { return (false, None); };
         let link = desk_arrow::is_shortcut_name(&r.name);
@@ -52,13 +49,20 @@ pub fn drag_preview_begin(list: HWND) {
         (link, badge)
     }).collect());
     let items = rows.into_iter().zip(meta).map(|(row, (link, badge))| DragItem {
-        cell: pos(list, &grid, row),
         icon: icon_spot(list, &grid, row, px),
         sys_idx: row_icon(row),
         link,
         badge,
     }).collect();
-    PREVIEW.with_borrow_mut(|p| *p = Some(DragPreview { grid, px, items, taken }));
+    PREVIEW.with_borrow_mut(|p| *p = Some(DragPreview { grid, px, items }));
+}
+
+/// Top-left draw coordinates for a dragged ghost icon tracking the cursor 1:1 pixel-for-pixel.
+#[inline]
+fn smooth_ghost_origin(icon_spot: (i32, i32), drag_from: (i32, i32), cursor: (i32, i32), px: i32) -> (i32, i32) {
+    let dx = cursor.0 - drag_from.0;
+    let dy = cursor.1 - drag_from.1;
+    (icon_spot.0 + dx - px / 2, icon_spot.1 + dy)
 }
 
 /// Recompute the snapped target cells from the pointer and paint ghost icons exactly there.
@@ -107,30 +111,24 @@ pub(crate) fn drag_update_preview_at(at: (i32, i32)) {
     }
     let ins = crate::drop_effect::rearranges_icons(plan).then(|| super::autosort::insertion_mark(list, (pt.x - origin().0, pt.y - origin().1))).flatten();
     INSERTING.set(ins.is_some());
-    if ins.is_none() && tgt >= 0 && !is_selected {
-        let target = ST.with_borrow(|st| st.rows.get(tgt as usize).is_some_and(|r| !r.hdr && (r.dir || r.name == BIN || sh::takes_files(Path::new(&r.name)))));
-        if target { hide_preview_ghost(list); return; }
-    }
+    let cursor = (pt.x, pt.y);
     let ghost = PREVIEW.with_borrow(|p| {
         let p = p.as_ref()?;
-        let mut taken = p.taken.clone();
-        let cells: Vec<(i32, i32)> = p.items.iter().map(|item| item.cell).collect();
-        let targets = p.grid.placed_targets(&cells, from, (pt.x, pt.y), &mut taken);
         let mut icons = Vec::with_capacity(p.items.len());
-        for (item, cell) in p.items.iter().zip(targets) {
-            let (from, to) = (p.grid.cell_icon(item.cell), p.grid.cell_icon(cell));
-            let px = desk_metrics::scaled(p.px, p.grid.area(cell).scale); // the size it gets on that monitor
-            let x = item.icon.0 + (to.0 - from.0) - px / 2;
-            let y = item.icon.1 + (to.1 - from.1);
-            if item.sys_idx >= 0 {
-                icons.push(desk_alpha::DragGhostIcon { sys_idx: item.sys_idx, link: item.link, badge: item.badge.clone(), x, y, px });
-            }
+        for item in &p.items {
+            if item.sys_idx < 0 { continue; }
+            let cx = item.icon.0 + (cursor.0 - from.0);
+            let iy = item.icon.1 + (cursor.1 - from.1);
+            let px = desk_metrics::scaled(p.px, p.grid.area((cx - p.grid.o.0, iy - p.grid.o.1)).scale);
+            let (x, y) = smooth_ghost_origin(item.icon, from, cursor, px);
+            icons.push(desk_alpha::DragGhostIcon { sys_idx: item.sys_idx, link: item.link, badge: item.badge.clone(), x, y, px });
         }
         Some(desk_alpha::DragGhost { icons, insert: None })
     });
     let ghost = if let Some((_, line)) = ins {
         let (ox, oy) = origin();
-        Some(desk_alpha::DragGhost { icons: Vec::new(), insert: Some([line[0] + ox, line[1] + oy, line[2] + ox, line[3] + oy]) })
+        let icons = ghost.map(|g| g.icons).unwrap_or_default();
+        Some(desk_alpha::DragGhost { icons, insert: Some([line[0] + ox, line[1] + oy, line[2] + ox, line[3] + oy]) })
     } else { ghost.filter(|g| !g.icons.is_empty()) };
     unsafe { desk_alpha::set_drag_ghost(list, ghost); }
 }
@@ -288,3 +286,18 @@ pub fn drag_end(h: HWND, list: HWND) -> bool {
 // "WorkerW" child behind the icons. While WorkerW holds a live wallpaper the icon list switches to a 32-bit
 // premultiplied ARGB layered surface (UpdateLayeredWindowIndirect) so icons, shadowed labels, and marquee
 // selection composite cleanly without color-key halos or click-through breakage.
+
+#[cfg(test)]
+mod tests {
+    use super::smooth_ghost_origin;
+
+    #[test]
+    fn smooth_ghost_tracks_cursor_pixel_by_pixel() {
+        // Icon centered at x=100, top y=50, 48px wide -> at drag start (dx=0, dy=0), top-left is (76, 50).
+        assert_eq!(smooth_ghost_origin((100, 50), (104, 62), (104, 62), 48), (76, 50));
+        // Small 3px/5px cursor movement moves the ghost by exactly (3, 5) without waiting for a ~100px grid cell.
+        assert_eq!(smooth_ghost_origin((100, 50), (104, 62), (107, 67), 48), (79, 55));
+        // Negative movement tracks accurately as well.
+        assert_eq!(smooth_ghost_origin((100, 50), (104, 62), (94, 42), 48), (66, 30));
+    }
+}
